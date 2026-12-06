@@ -316,7 +316,6 @@ textarea { min-height: 84px; resize: vertical; }
 .hint[data-exp="s"] { color: var(--dead-fg); }
 .rep-list li[data-exp="s"] { border-color: var(--dead-line); background: var(--dead-bg); color: var(--dead-fg); }
 .rep-list li[data-exp="x"] { border-color: var(--live-line); background: var(--live-bg); color: var(--live-fg); }
-#btn-haccp { color: #0d9488; }
 #f-expiry, #fm-days { background: var(--sunken); color: var(--ink); cursor: default; }
 input.dmy { direction: ltr; text-align: right; cursor: pointer; padding-left: 42px; background-repeat: no-repeat; background-position: left 12px center; background-size: 20px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='5' width='17' height='15' rx='2.5'/%3E%3Cpath d='M3.5 10h17M8 3v4M16 3v4'/%3E%3C/svg%3E") ; }
 input.dmy:disabled { cursor: default; background-image: none; }
@@ -329,27 +328,17 @@ input.dmy:disabled { cursor: default; background-image: none; }
 .cal-grid button[data-today] { border-color: var(--accent); }
 .cal-grid button[data-sel] { background: var(--accent); color: #fff; }
 .cal-grid button:disabled { opacity: .35; cursor: default; }
-/* frame around the whole interface (not printed) */
-body::after { content: ""; position: fixed; inset: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); border: 3px solid var(--accent); pointer-events: none; z-index: 20; }
-@media print { body::after { display: none; } }
-.hc-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
-.hc-row { display: grid; gap: 8px; padding: 12px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--surface); }
-.hc-row[data-on="0"] { border-style: dashed; color: var(--muted); }
-.hc-top { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 6px 8px; }
-.hc-name { flex: 1 1 auto; min-width: 0; font-size: 15px; font-weight: 700; line-height: 1.5; }
-.hc-cls, .hc-off { flex: none; padding: 0 9px; border-radius: 999px; border: 1.5px solid currentColor; font-size: 12px; font-weight: 700; line-height: 1.7; }
-.hc-cls { color: var(--note-fg); background: var(--note-bg); }
-.hc-off { color: var(--muted); }
-.hc-stat { margin: 0; display: flex; align-items: flex-start; gap: 7px; padding: 8px 10px; border-radius: 10px; border: 1.5px solid var(--line); font-size: 13.5px; line-height: 1.6; }
-.hc-stat .ic { flex: none; width: 18px; height: 18px; margin-top: 3px; }
-.hc-stat[data-st="ok"] { background: var(--clean-bg); color: var(--clean-fg); border-color: var(--clean-line); }
-.hc-stat[data-st="warn"] { background: var(--dead-bg); color: var(--dead-fg); border-color: var(--dead-line); border-width: 2.5px; }
-.hc-stat[data-st="bad"] { background: var(--live-bg); color: var(--live-fg); border-color: var(--live-line); border-width: 2.5px; }
-.hc-stat[data-st="na"] { color: var(--muted); border-style: dashed; }
-.hc-dl { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 12px; font-size: 13px; line-height: 1.65; }
-.hc-dl dt { font-weight: 600; color: var(--muted); }
-.hc-dl dd { margin: 0; overflow-wrap: anywhere; }
-.hc-row .btn.small { justify-self: start; }
+/* frame around the whole interface (not printed): a blue line at the screen edge, then a clear gap before the contents.
+   The gap is a band in the page colour drawn over the scrolling contents, so nothing touches the blue line or slides under it. */
+:root { --frame: 3px; --frame-gap: 14px; }
+body {
+  padding-top: calc(var(--frame) + var(--frame-gap) + 3px);
+  padding-left: calc(env(safe-area-inset-left, 0px) + var(--frame) + var(--frame-gap) + 3px);
+  padding-right: calc(env(safe-area-inset-right, 0px) + var(--frame) + var(--frame-gap) + 3px);
+}
+body::before { content: ""; position: fixed; inset: calc(env(safe-area-inset-top, 0px) + var(--frame)) calc(env(safe-area-inset-right, 0px) + var(--frame)) calc(env(safe-area-inset-bottom, 0px) + var(--frame)) calc(env(safe-area-inset-left, 0px) + var(--frame)); border: var(--frame-gap) solid var(--bg); pointer-events: none; z-index: 19; }
+body::after { content: ""; position: fixed; inset: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); border: var(--frame) solid var(--accent); pointer-events: none; z-index: 20; }
+@media print { body::before, body::after { display: none; } }
 .fifo-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; font-size: 13px; line-height: 1.6; }
 .fifo-list li { padding: 8px 10px; border-radius: 10px; border: 1.5px solid var(--line); }
 .fifo-list li[data-old="1"] { border-width: 2.5px; font-weight: 600; }
@@ -384,10 +373,6 @@ body::after { content: ""; position: fixed; inset: env(safe-area-inset-top, 0px)
   .pr-sign div { padding-top: 6px; border-top: 1px solid #111; margin-top: 34px; }
   .pr-foot { margin-top: 18px; font-size: 10px; text-align: center; }
   .pr-sign b { font-size: 13px; }
-  .hc-pt { table-layout: fixed; font-size: 10px; line-height: 1.45; }
-  .hc-pt th, .hc-pt td { padding: 3px 4px; text-align: start; vertical-align: top; overflow-wrap: anywhere; }
-  .hc-pt th { text-align: center; }
-  .hc-pt thead { display: table-header-group; }
 }
 .top-actions .icon-btn { position: relative; background: color-mix(in srgb, currentColor 10%, transparent); }
 #btn-plan { color: #d97706; }
@@ -535,7 +520,6 @@ details.steps ol > li { min-width: 0; }
           <button type="button" class="icon-btn" id="btn-plan" aria-label="خطة الفحص اليوم"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/></svg></button>
           <button type="button" class="icon-btn" id="btn-fifo" aria-label="ترتيب الصرف والتنبيهات"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></button>
           <button type="button" class="icon-btn" id="btn-report" aria-label="تقرير شهري"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20V10M12 20V4M19 20v-7"/></svg></button>
-          <button type="button" class="icon-btn" id="btn-haccp" aria-label="جدول مراقبة الهاسب"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5.5c0 4.3-2.9 7.6-7 9.5-4.1-1.9-7-5.2-7-9.5V6z"/><path d="M8.8 12.2l2.3 2.3 4.2-4.6"/></svg></button>
           <button type="button" class="icon-btn" id="btn-sync" aria-label="المزامنة والنسخ الاحتياطي"></button>
           <button type="button" class="icon-btn" id="btn-settings" aria-label="تعديل تقسيمة المخزن">
             <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>
@@ -875,94 +859,6 @@ details.steps ol > li { min-width: 0; }
     </div>
   </dialog>
 
-  <dialog id="dlg-haccp" class="sheet" aria-labelledby="hc-title">
-    <div class="sheet-in">
-      <div class="sheet-head">
-        <div>
-          <h2 id="hc-title" tabindex="-1">جدول مراقبة الهاسب</h2>
-          <p class="sub" id="hc-sub"></p>
-        </div>
-        <button type="button" class="icon-btn" id="hc-close" aria-label="إغلاق"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
-      </div>
-      <p class="hint">بنود المراقبة وحدودها وإجراءاتها التصحيحية. حالة كل بند تُقارن تلقائيًا بالبيانات المسجّلة في التطبيق. تصنيف البند (CCP أو OPRP أو PRP) يقرره فريق الهاسب، فاتركه «غير محدد» لحد ما يتحدد.</p>
-      <div class="rep-grid" id="hc-sum" aria-live="polite"></div>
-      <ul class="hc-list" id="hc-list"></ul>
-      <p class="fine" id="hc-note"></p>
-      <div class="sg-box" id="sg-hc"></div>
-      <div class="actions">
-        <button type="button" class="btn primary" id="hc-print">طباعة / حفظ PDF</button>
-        <button type="button" class="btn" id="hc-add">إضافة بند</button>
-        <button type="button" class="btn danger" id="hc-reset" hidden>استعادة الخطة الافتراضية</button>
-      </div>
-    </div>
-  </dialog>
-
-  <dialog id="dlg-hrow" class="sheet" aria-labelledby="hr-title">
-    <div class="sheet-in">
-      <div class="sheet-head">
-        <h2 id="hr-title" tabindex="-1">تعديل بند</h2>
-        <button type="button" class="icon-btn" id="hr-close" aria-label="إغلاق"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
-      </div>
-      <p class="hint" id="hr-note"></p>
-      <div class="field">
-        <label for="hr-name">نقطة المراقبة</label>
-        <input id="hr-name" type="text" maxlength="60" autocomplete="off" enterkeyhint="next">
-      </div>
-      <div class="field">
-        <label for="hr-hazard">الخطر</label>
-        <input id="hr-hazard" type="text" maxlength="120" autocomplete="off" enterkeyhint="next">
-      </div>
-      <div class="field">
-        <label for="hr-limit">الحد المقبول</label>
-        <textarea id="hr-limit" rows="2" maxlength="160"></textarea>
-      </div>
-      <div class="field">
-        <label for="hr-method">طريقة المراقبة</label>
-        <textarea id="hr-method" rows="2" maxlength="160"></textarea>
-      </div>
-      <div class="field">
-        <label for="hr-freq">التكرار</label>
-        <input id="hr-freq" type="text" maxlength="60" autocomplete="off" enterkeyhint="next">
-      </div>
-      <div class="field">
-        <label for="hr-who">المسؤول</label>
-        <input id="hr-who" type="text" maxlength="60" autocomplete="off" enterkeyhint="next">
-      </div>
-      <div class="field">
-        <label for="hr-action">الإجراء التصحيحي</label>
-        <textarea id="hr-action" rows="3" maxlength="200"></textarea>
-      </div>
-      <div class="field">
-        <label for="hr-rec">السجل</label>
-        <input id="hr-rec" type="text" maxlength="100" autocomplete="off" enterkeyhint="done">
-      </div>
-      <div class="field">
-        <span class="lbl" id="hr-cls-lbl">التصنيف</span>
-        <div class="viewseg" id="hr-cls" role="group" aria-labelledby="hr-cls-lbl">
-          <button type="button" data-cls="" aria-pressed="true">غير محدد</button>
-          <button type="button" data-cls="ccp" aria-pressed="false">CCP</button>
-          <button type="button" data-cls="oprp" aria-pressed="false">OPRP</button>
-          <button type="button" data-cls="prp" aria-pressed="false">PRP</button>
-        </div>
-        <p class="hint">CCP: نقطة تحكم حرجة · OPRP: برنامج متطلبات أولية تشغيلي · PRP: برنامج متطلبات أولية. القرار لفريق الهاسب.</p>
-      </div>
-      <div class="field">
-        <span class="lbl" id="hr-on-lbl">الحالة في الجدول</span>
-        <div class="viewseg" id="hr-on" role="group" aria-labelledby="hr-on-lbl">
-          <button type="button" data-on="1" aria-pressed="true">مفعّل</button>
-          <button type="button" data-on="0" aria-pressed="false">موقوف</button>
-        </div>
-        <p class="hint">البند الموقوف لا يظهر في الملخص ولا في الطباعة.</p>
-      </div>
-      <p class="err" id="hr-err" hidden></p>
-      <div class="actions">
-        <button type="button" class="btn primary" id="hr-save">حفظ البند</button>
-        <button type="button" class="btn" id="hr-default" hidden>استعادة النص الافتراضي</button>
-        <button type="button" class="btn danger" id="hr-del" hidden>حذف البند</button>
-      </div>
-    </div>
-  </dialog>
-
   <dialog id="dlg-sync" class="sheet" aria-labelledby="sync-title">
     <div class="sheet-in">
       <div class="sheet-head">
@@ -1034,7 +930,7 @@ details.steps ol > li { min-width: 0; }
         <div class="field">
           <p class="lbl">حذف كل البيانات</p>
           <button type="button" class="btn small danger" id="m-wipe">حذف كل بيانات المخزن والبدء من الصفر</button>
-          <p class="hint">يمسح كل المرصات والأرشيف وسجل التبخير والإجراءات التصحيحية وقرارات الإفراج وقراءات الحرارة وخطة الهاسب للمخزن المفتوح فقط، وباقي المخازن لا تتأثر، ويرجع البرنامج فاضيًا بآخر تحديثاته. لا يمكن التراجع، وفي وضع المزامنة بيتمسح على كل الأجهزة. صدّر نسخة إكسل قبلها لو محتاج.</p>
+          <p class="hint">يمسح كل المرصات والأرشيف وسجل التبخير والإجراءات التصحيحية وقرارات الإفراج وقراءات الحرارة للمخزن المفتوح فقط، وباقي المخازن لا تتأثر، ويرجع البرنامج فاضيًا بآخر تحديثاته. لا يمكن التراجع، وفي وضع المزامنة بيتمسح على كل الأجهزة. صدّر نسخة إكسل قبلها لو محتاج.</p>
           <p class="err" id="m-wipe-err" role="alert" hidden></p>
         </div>
         <p class="fine" id="m-ver"></p>
@@ -2258,104 +2154,6 @@ details.steps ol > li { min-width: 0; }
     if (a !== null && a >= fifoDays) { sc += 10; why.push("مرص قديم"); }
     if (climateWarn) { sc += 8; why.push("الظروف مناسبة لنشاط الحشرات"); }
     return { score: Math.min(100, sc), why: why };
-  }
-  /* ---------- HACCP monitoring table (pure parts) ----------
-     The app prepares the records. Whether a point is a CCP, an OPRP or a PRP is the HACCP team's decision, so the class stays empty until someone sets it. */
-  var HC_BUILTIN = ["live", "recheck", "insp", "climate", "expiry", "age"];
-  var HC_CLS = { "": "غير محدد", ccp: "CCP", oprp: "OPRP", prp: "PRP" };
-  var HC_FIELDS = ["name", "hazard", "limit", "method", "freq", "who", "action", "rec"];
-  var HC_MAX = { name: 60, hazard: 120, limit: 160, method: 160, freq: 60, who: 60, action: 200, rec: 100 };
-  var HC_ROWS_MAX = 30;
-  var HC_STATE = { ok: "ملتزم", warn: "يحتاج متابعة", bad: "خارج الحد", na: "بدون بيانات" };
-  var HC_SUM = { ok: "بنود ملتزمة", warn: "بنود تحتاج متابعة", bad: "بنود خارج الحد", na: "بنود بدون بيانات" };
-  /* default texts of the built-in points; the numbers follow the settings in force when the text is read (S) */
-  function hcDefault(id, S) {
-    var d = {
-      live: { name: "النشاط الحشري الحي في المرصات", hazard: "إصابة المنتج وتلوّثه بالحشرات الحية", limit: "لا يوجد نشاط حشري حي في أي مرص", method: "فحص بصري لكل مرص وتسجيل حالته (سليم / ميت / حي) في خريطة المخزن", freq: "كل " + daysText(S.insp), who: "", action: "عزل المرص المصاب وتبخيره وتسجيل العملية، ثم إعادة فحصه بعد " + daysText(S.fum), rec: "خريطة المخزن · أرشيف المرص" },
-      recheck: { name: "إعادة الفحص بعد التبخير", hazard: "بقاء الإصابة الحية بعد التبخير", limit: "إعادة فحص كل مرص تم تبخيره بعد " + daysText(S.fum) + " من تسجيل النشاط الحي", method: "متابعة المرصات المطلوب إعادة فحصها في خطة الفحص وجولة الفحص السريعة", freq: "عند حلول موعد إعادة الفحص", who: "", action: "إعادة فحص المرص فورًا وتسجيل النتيجة، وإعادة التبخير لو ظل النشاط حيًا", rec: "سجل التبخير · أرشيف المرص" },
-      insp: { name: "انتظام الفحص الدوري", hazard: "تأخر اكتشاف الإصابة", limit: "فحص كل مرص مرة على الأقل كل " + daysText(S.insp), method: "خطة الفحص اليومية وجولة الفحص السريعة", freq: "يوميًا حسب خطة الفحص", who: "", action: "فحص المرصات المتأخرة فورًا بترتيب الأولوية", rec: "أرشيف المرص · التقرير الشهري" },
-      climate: { name: "الحرارة والرطوبة", hazard: "ظروف تساعد على نشاط الحشرات وتكاثرها", limit: "ألا تجتمع حرارة " + S.t + "°م فأكثر مع رطوبة " + S.h + "% فأكثر", method: "قراءة جهاز قياس الحرارة والرطوبة وتسجيلها في التطبيق", freq: "مرة كل " + daysText(S.fresh) + " على الأقل", who: "", action: "رفع وتيرة الفحص وتحسين التهوية والتبريد", rec: "سجل الحرارة والرطوبة" },
-      expiry: { name: "صلاحية المنتج", hazard: "بقاء منتج منتهي الصلاحية أو صرفه", limit: "لا يوجد منتج منتهي الصلاحية، والتنبيه قبل الانتهاء بـ " + daysText(S.soon), method: "مراجعة تواريخ الانتهاء في خريطة المخزن وقائمة ترتيب الصرف", freq: "مع كل جولة فحص", who: "", action: "عزل المرص المنتهي وعدم صرفه، وإبلاغ مدير الجودة لاتخاذ القرار", rec: "خريطة المخزن · ترتيب الصرف" },
-      age: { name: "تدوير المخزون (الأقدم أولًا)", hazard: "طول مدة التخزين يزيد خطر الإصابة", limit: "ألا يبقى مرص أكثر من " + daysText(S.fifo) + " من تاريخ إنتاجه", method: "قائمة ترتيب الصرف", freq: "مع كل جولة فحص", who: "", action: "صرف الأقدم أولًا، أو فحصه بدقة قبل أي تأخير", rec: "ترتيب الصرف" }
-    };
-    return Object.prototype.hasOwnProperty.call(d, id) ? d[id] : null;
-  }
-  /* status of one built-in point from the data on screen. c = summarize(...), clim = { avail, state, last } */
-  function hcEval(id, c, S, clim, td) {
-    if (id === "climate") {
-      if (!clim || !clim.avail) return { st: "na", text: "القراءات غير متاحة في هذا الوضع" };
-      if (clim.state === "loading") return { st: "na", text: "جارٍ تحميل القراءات…" };
-      if (!clim.last) return { st: "na", text: clim.state === "fail" ? "تعذّر تحميل القراءات" : "لا توجد قراءات في آخر 90 يومًا" };
-      var l = clim.last, age = daysBetween(l.d, td), rd = l.t + "°م · " + l.h + "%";
-      if (age !== null && age > S.fresh) return { st: "warn", text: "آخر قراءة منذ " + daysText(age) + " (" + rd + ")" };
-      if (l.t >= S.t && l.h >= S.h) return { st: "bad", text: "آخر قراءة فوق الحد: " + rd };
-      return { st: "ok", text: "آخر قراءة ضمن الحد: " + rd };
-    }
-    if (c.total - c.empty === 0) return { st: "na", text: "لم يُسجَّل أي مرص بعد" };
-    if (id === "live") {
-      var seen = c.live + c.dead + c.clean;
-      if (!seen) return { st: "na", text: "لا توجد فحوصات مسجّلة بعد" };
-      if (c.live) return { st: "bad", text: "نشاط حي في " + lotsText(c.live) };
-      if (c.dead) return { st: "warn", text: "لا يوجد نشاط حي، وحشرات ميتة في " + lotsText(c.dead) };
-      return { st: "ok", text: "لا يوجد نشاط حي في المرصات المفحوصة (" + seen + ")" };
-    }
-    if (id === "recheck") {
-      if (c.recheck) return { st: "bad", text: "مطلوب إعادة فحص " + lotsText(c.recheck) + " بعد التبخير" };
-      if (c.fum) return { st: "ok", text: "تحت التبخير " + lotsText(c.fum) + "، ولم يحن موعد إعادة الفحص" };
-      return { st: "ok", text: "لا توجد مرصات تنتظر إعادة فحص" };
-    }
-    if (id === "insp") {
-      if (c.late) return { st: "warn", text: "فحص متأخر في " + lotsText(c.late) + " (أكثر من " + daysText(S.insp) + " بدون فحص)" };
-      return { st: "ok", text: "لا يوجد مرص تجاوز " + daysText(S.insp) + " بدون فحص" };
-    }
-    if (id === "expiry") {
-      if (c.expired) return { st: "bad", text: "منتهي الصلاحية في " + lotsText(c.expired) };
-      if (c.expsoon) return { st: "warn", text: "قرب انتهاء الصلاحية في " + lotsText(c.expsoon) + " (خلال " + daysText(S.soon) + ")" };
-      if (c.expset) return { st: "ok", text: "لا يوجد منتج منتهي أو قريب الانتهاء" };
-      return { st: "na", text: "لم تُسجَّل تواريخ انتهاء بعد" };
-    }
-    if (id === "age") {
-      if (c.old) return { st: "warn", text: "عمر المرص " + daysText(S.fifo) + " أو أكثر في " + lotsText(c.old) };
-      return { st: "ok", text: "لا يوجد مرص عمره " + daysText(S.fifo) + " أو أكثر" };
-    }
-    return { st: "na", text: "" };
-  }
-  function hcClip(v, n) { return typeof v === "string" || typeof v === "number" ? String(v).replace(/\s+/g, " ").trim().slice(0, n) : ""; }
-  /* A saved plan is { rows, at }. A built-in point is kept only when something differs from its default
-     (f holds just the edited texts); the points the user adds are kept in full. Anything malformed is dropped. */
-  function hcClean(o) {
-    o = o && typeof o === "object" ? o : {};
-    var src = Array.isArray(o.rows) ? o.rows : [], seen = {}, out = [], customs = 0, has = Object.prototype.hasOwnProperty;
-    for (var i = 0; i < src.length && out.length < HC_ROWS_MAX; i++) {
-      var r = src[i];
-      if (!r || typeof r !== "object" || typeof r.id !== "string" || !/^[a-z0-9]{1,16}$/.test(r.id) || has.call(seen, r.id)) continue;
-      var builtin = HC_BUILTIN.indexOf(r.id) >= 0, f = {}, fs = r.f && typeof r.f === "object" ? r.f : {};
-      HC_FIELDS.forEach(function (k) { var v = hcClip(fs[k], HC_MAX[k]); if (v) f[k] = v; });
-      if (!builtin) {
-        if (!f.name || customs >= HC_ROWS_MAX - HC_BUILTIN.length) continue;
-        customs++;
-      }
-      seen[r.id] = 1;
-      out.push({ id: r.id, on: r.on !== false, cls: typeof r.cls === "string" && has.call(HC_CLS, r.cls) ? r.cls : "", f: f });
-    }
-    return { rows: out, at: +o.at || 0 };
-  }
-  /* the rows as shown: the built-in points first (saved edits laid over the defaults), then the user's own */
-  function hcRows(conf, S) {
-    var by = {}, out = [];
-    conf.rows.forEach(function (r) { by[r.id] = r; });
-    HC_BUILTIN.forEach(function (id) {
-      var d = hcDefault(id, S), r = by[id] || { on: true, cls: "", f: {} }, row = { id: id, custom: false, on: r.on, cls: r.cls, edited: [] };
-      HC_FIELDS.forEach(function (k) { row[k] = r.f[k] || d[k]; if (r.f[k] && r.f[k] !== d[k]) row.edited.push(k); });
-      out.push(row);
-    });
-    conf.rows.forEach(function (r) {
-      if (HC_BUILTIN.indexOf(r.id) >= 0) return;
-      var row = { id: r.id, custom: true, on: r.on, cls: r.cls, edited: [] };
-      HC_FIELDS.forEach(function (k) { row[k] = r.f[k] || ""; });
-      out.push(row);
-    });
-    return out;
   }
   /* helpers:end */
 
@@ -4053,7 +3851,6 @@ details.steps ol > li { min-width: 0; }
   signFields($("sg-rep"));
   signFields($("sg-fl"));
   signFields($("sg-cp"));
-  signFields($("sg-hc"));
   /* ---------- expiry date: always 2 years after the production date; computed, shown read-only, never typed or stored ---------- */
   var EXP_YEARS = 2, EXP_SOON = 60;
   function expOf(iso) {
@@ -4157,198 +3954,18 @@ details.steps ol > li { min-width: 0; }
   new MutationObserver(paintExpCells).observe(elBoard, { childList: true, subtree: true });
   paintExpCells();
 
-  /* ---------- HACCP monitoring table ----------
-     The plan texts are kept on this device and, when the app is connected to the cloud, in the warehouse's config/haccp
-     document (same pattern as the shelf-life settings). */
-  var hcConf = { rows: [], at: 0 }, hcT = null, hcClim = { state: "ok" }, hcEdit = null;
-  var HC_ICON = {
-    ok: ICON.clean,
-    warn: svgIc('<path d="M8 1.8l6.4 11.4H1.6z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 6.2v3.3M8 11.4v.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>'),
-    bad: svgIc('<circle cx="8" cy="8" r="6.6" fill="currentColor"/><path d="M8 4.5v4M8 10.9v.2" fill="none" style="stroke: var(--live-bg)" stroke-width="1.8" stroke-linecap="round"/>'),
-    na: ICON.unchecked
-  };
-  function hcKey() { return "lots-haccp-v1-" + whActive; }
-  function hcWriteLocal() { try { localStorage.setItem(hcKey(), JSON.stringify(hcConf)); } catch (e) { /* not saved */ } }
-  function hcDoc() { return { rows: hcConf.rows, at: hcConf.at, by: state.myId || "" }; }
-  function hcSettings() { return { insp: inspDays, fum: FUM_DAYS, fifo: fifoDays, soon: EXP_SOON, t: CLIMATE_T, h: CLIMATE_H, fresh: 3 }; }
-  function hcClimate() { return { avail: !!(store && store.getClimate), state: hcClim.state, last: climateList.length ? climateList[climateList.length - 1] : null }; }
-  function hcEffective() { return hcRows(hcConf, hcSettings()); }
-  function hcIsOpen() { return $("dlg-haccp").open; }
-  function paintHaccpIfOpen() { if (hcIsOpen()) paintHaccp(); }
-  function hcRowHTML(r, res, can) {
-    var dl = function (k, v) { return v ? "<dt>" + k + "</dt><dd>" + esc(v) + "</dd>" : ""; };
-    var h = '<li class="hc-row" data-id="' + esc(r.id) + '" data-on="' + (r.on ? "1" : "0") + '">';
-    h += '<div class="hc-top"><b class="hc-name">' + esc(r.name) + "</b>" + (r.cls ? '<span class="hc-cls">' + esc(HC_CLS[r.cls]) + "</span>" : "") + (r.on ? "" : '<span class="hc-off">موقوف</span>') + "</div>";
-    if (res && r.on) h += '<p class="hc-stat" data-st="' + res.st + '">' + HC_ICON[res.st] + "<span><b>" + HC_STATE[res.st] + "</b> · " + esc(res.text) + "</span></p>";
-    h += '<dl class="hc-dl">' + dl("الخطر", r.hazard) + dl("الحد", r.limit) + dl("المراقبة", [r.method, r.freq].filter(Boolean).join(" · ")) + dl("المسؤول", r.who || "—") + dl("الإجراء", r.action) + dl("السجل", r.rec) + "</dl>";
-    if (can) h += '<button type="button" class="btn small" data-hc-edit="' + esc(r.id) + '">تعديل</button>';
-    return h + "</li>";
-  }
-  function paintHaccp() {
-    var S = hcSettings(), td = todayISO(), c = withExp(summarize(state.lots, state.layout)), rows = hcEffective(), clim = hcClimate();
-    var can = state.canWrite !== false && !!store, cnt = { ok: 0, warn: 0, bad: 0, na: 0 }, on = 0, customs = 0;
-    var items = rows.map(function (r) {
-      var res = r.custom ? null : hcEval(r.id, c, S, clim, td);
-      if (r.on) { on++; if (res) cnt[res.st]++; else customs++; }
-      return hcRowHTML(r, res, can);
-    });
-    $("hc-sub").textContent = "الحالة بتاريخ " + fmtDate(td);
-    $("hc-sum").innerHTML = [["clean", cnt.ok, HC_SUM.ok], ["dead", cnt.warn, HC_SUM.warn], ["live", cnt.bad, HC_SUM.bad], ["", cnt.na, HC_SUM.na]].map(function (b) {
-      return '<div class="rep-box"' + (b[0] ? ' data-k="' + b[0] + '"' : "") + "><b>" + b[1] + "</b><span>" + b[2] + "</span></div>";
-    }).join("");
-    $("hc-list").innerHTML = items.join("");
-    $("hc-note").textContent = (customs ? "البنود التي أضفتها (" + customs + ") لا تُقارن تلقائيًا. " : "") + (state.mode === "db" && state.canWrite !== false && store && store.saveConf ? "تتزامن الخطة مع كل الأجهزة المتصلة بالمزامنة." : "تُحفظ الخطة على هذا الجهاز.");
-    $("hc-print").disabled = !on;
-    $("hc-add").hidden = !can;
-    $("hc-add").disabled = rows.length >= HC_ROWS_MAX;
-    $("hc-reset").hidden = !(can && hcConf.rows.length);
-  }
-  /* a newer copy from the cloud replaces the one on this device */
-  function applyHaccp(o) {
-    if (!o || typeof o !== "object") return;
-    var n = hcClean(o);
-    if (n.at <= hcConf.at) return;
-    hcConf = n;
-    hcWriteLocal();
-    paintHaccpIfOpen();
-  }
-  function loadHaccpFromStore() {
-    if (!store || !store.getConf) return;
-    store.getConf("haccp").then(function (o) {
-      if (o) { applyHaccp(o); return; }
-      /* nothing shared yet: publish the plan that was edited on this device */
-      if (hcConf.rows.length && state.canWrite !== false) {
-        if (!hcConf.at) { hcConf.at = Date.now(); hcWriteLocal(); }
-        store.saveConf("haccp", hcDoc()).then(null, function () { /* retried on the next change */ });
-      }
-    }, function () { /* offline: keep what is on this device */ });
-  }
-  function hcCommit(rows, say) {
-    hcConf = { rows: rows, at: Date.now() };
-    hcWriteLocal();
-    paintHaccp();
-    clearTimeout(hcT);
-    if (store && store.saveConf && state.canWrite !== false) {
-      hcT = setTimeout(function () {
-        store.saveConf("haccp", hcDoc()).then(function () { toast("تم حفظ الخطة وتزامنت مع الأجهزة"); }, function (ex) { toast(writeError(ex)); });
-      }, 700);
-    } else if (say) toast(say);
-  }
-  try { hcConf = hcClean(JSON.parse(localStorage.getItem(hcKey()) || "null")); } catch (e) { hcConf = hcClean(null); }
-
-  /* the sheet that edits one point */
-  function hrGet(group, attr) { var b = $(group).querySelector('button[aria-pressed="true"]'); return b ? b.getAttribute(attr) : ""; }
-  function hrSet(group, attr, val) {
-    [].forEach.call($(group).querySelectorAll("button"), function (b) { b.setAttribute("aria-pressed", String(b.getAttribute(attr) === val)); });
-  }
-  function hcNewId() { return "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); }
-  function openHrow(id) {
-    var rows = hcEffective(), row = null, i;
-    for (i = 0; i < rows.length; i++) if (rows[i].id === id) row = rows[i];
-    var isNew = !row;
-    hcEdit = { id: isNew ? hcNewId() : id, custom: isNew || row.custom, isNew: isNew };
-    hideErr($("hr-err"));
-    $("hr-title").textContent = isNew ? "بند جديد" : "تعديل بند";
-    $("hr-note").textContent = isNew ? "بند خاص بك: يظهر في الجدول وفي الطباعة، ولا تُقارن حالته تلقائيًا."
-      : hcEdit.custom ? "بند أضفته أنت."
-      : "الحالة التلقائية لهذا البند تُحسب من بيانات التطبيق وإعداداته، وليس من النص المكتوب هنا. لو فضّيت خانة يرجع نصها الافتراضي.";
-    HC_FIELDS.forEach(function (k) { $("hr-" + k).value = row ? row[k] : ""; });
-    hrSet("hr-cls", "data-cls", row ? row.cls : "");
-    hrSet("hr-on", "data-on", row && !row.on ? "0" : "1");
-    $("hr-default").hidden = hcEdit.custom;
-    $("hr-del").hidden = !hcEdit.custom || isNew;
-    disarm($("hr-del"), "حذف البند");
-    openDlg($("dlg-hrow"));
-  }
-  function saveHrow() {
-    var v = {}, rows = hcConf.rows.slice(), i, at = -1;
-    HC_FIELDS.forEach(function (k) { v[k] = hcClip($("hr-" + k).value, HC_MAX[k]); });
-    if (hcEdit.custom && !v.name) { showErr($("hr-err"), "اكتب اسم نقطة المراقبة."); $("hr-name").focus(); return; }
-    var entry = { id: hcEdit.id, on: hrGet("hr-on", "data-on") !== "0", cls: hrGet("hr-cls", "data-cls"), f: {} }, d = hcEdit.custom ? null : hcDefault(hcEdit.id, hcSettings());
-    HC_FIELDS.forEach(function (k) { if (v[k] && (!d || v[k] !== d[k])) entry.f[k] = v[k]; });
-    for (i = 0; i < rows.length; i++) if (rows[i].id === hcEdit.id) at = i;
-    var plain = !hcEdit.custom && entry.on && !entry.cls && !Object.keys(entry.f).length;
-    if (at >= 0) { if (plain) rows.splice(at, 1); else rows[at] = entry; } else if (!plain) rows.push(entry);
-    closeDlg($("dlg-hrow"));
-    hcCommit(rows, "تم حفظ البند على هذا الجهاز");
-  }
-  $("hr-save").addEventListener("click", saveHrow);
-  $("hr-close").addEventListener("click", function () { closeDlg($("dlg-hrow")); });
-  $("hr-default").addEventListener("click", function () {
-    var d = hcDefault(hcEdit.id, hcSettings());
-    HC_FIELDS.forEach(function (k) { $("hr-" + k).value = d[k]; });
-    hideErr($("hr-err"));
-  });
-  $("hr-del").addEventListener("click", function () {
-    var b = $("hr-del");
-    if (b.getAttribute("data-armed") !== "1") { arm(b, "اضغط مرة أخرى للحذف", "حذف البند"); return; }
-    disarm(b, "حذف البند");
-    var id = hcEdit.id;
-    closeDlg($("dlg-hrow"));
-    hcCommit(hcConf.rows.filter(function (r) { return r.id !== id; }), "تم حذف البند");
-  });
-  $("hr-cls").addEventListener("click", function (e) { var b = e.target.closest ? e.target.closest("button[data-cls]") : null; if (b) hrSet("hr-cls", "data-cls", b.getAttribute("data-cls")); });
-  $("hr-on").addEventListener("click", function (e) { var b = e.target.closest ? e.target.closest("button[data-on]") : null; if (b) hrSet("hr-on", "data-on", b.getAttribute("data-on")); });
-  $("dlg-hrow").addEventListener("keydown", function (e) {
-    if (e.key === "Enter" && e.target && e.target.tagName === "INPUT") { e.preventDefault(); saveHrow(); }
-  });
-
-  /* the main sheet */
-  $("btn-haccp").addEventListener("click", function () {
-    var can = !!(store && store.getClimate);
-    hcClim.state = can ? "loading" : "ok";
-    paintHaccp();
-    fillSign($("sg-hc"));
-    openDlg($("dlg-haccp"));
-    if (can) store.getClimate(climateFrom()).then(function (list) { setClimate(list); hcClim.state = "ok"; paintHaccpIfOpen(); }, function () { hcClim.state = "fail"; paintHaccpIfOpen(); });
-    if (store && store.getConf) store.getConf("haccp").then(applyHaccp, function () { /* offline */ });
-  });
-  $("hc-close").addEventListener("click", function () { closeDlg($("dlg-haccp")); });
-  $("hc-list").addEventListener("click", function (e) {
-    var b = e.target.closest ? e.target.closest("button[data-hc-edit]") : null;
-    if (b) openHrow(b.getAttribute("data-hc-edit"));
-  });
-  $("hc-add").addEventListener("click", function () { openHrow(null); });
-  $("hc-reset").addEventListener("click", function () {
-    var b = $("hc-reset");
-    if (b.getAttribute("data-armed") !== "1") { arm(b, "اضغط مرة أخرى للتأكيد", "استعادة الخطة الافتراضية"); return; }
-    disarm(b, "استعادة الخطة الافتراضية");
-    hcCommit([], "تمت استعادة الخطة الافتراضية");
-  });
-  $("hc-print").addEventListener("click", printHaccp);
-  /* printed on A4 landscape: the table is wide */
-  function printHaccp() {
-    var S = hcSettings(), td = todayISO(), c = withExp(summarize(state.lots, state.layout)), clim = hcClimate();
-    var rows = hcEffective().filter(function (r) { return r.on; });
-    if (!rows.length) { toast("لا توجد بنود مفعّلة للطباعة."); return; }
-    var logo = document.querySelector(".brand img"), wn = whNameOf(whActive) || state.layout.name || "المخزن";
-    var cols = [["م", 3], ["نقطة المراقبة", 13], ["الحد المقبول", 14], ["طريقة المراقبة", 14], ["التكرار", 8], ["المسؤول", 8], ["الإجراء التصحيحي", 16], ["السجل", 8], ["التصنيف", 5], ["الحالة بتاريخ " + fmtDate(td), 11]];
-    var h = "<style>@page { size: A4 landscape; margin: 12mm; }</style>";
-    h += '<div class="pr-head">' + (logo ? '<img src="' + logo.src + '" alt="">' : "") + "<div><h1>جدول مراقبة الهاسب</h1><p>المخزن: " + esc(wn) + " · تاريخ الإصدار: " + fmtDate(td) + "</p></div></div>";
-    h += '<table class="pr-t hc-pt"><colgroup>' + cols.map(function (x) { return '<col style="width:' + x[1] + '%">'; }).join("") + "</colgroup><thead><tr>" + cols.map(function (x) { return "<th>" + esc(x[0]) + "</th>"; }).join("") + "</tr></thead><tbody>";
-    rows.forEach(function (r, i) {
-      var res = r.custom ? null : hcEval(r.id, c, S, clim, td);
-      h += "<tr><td>" + (i + 1) + "</td><td><b>" + esc(r.name) + "</b>" + (r.hazard ? "<br>" + esc(r.hazard) : "") + "</td><td>" + esc(r.limit) + "</td><td>" + esc(r.method) + "</td><td>" + esc(r.freq) + "</td><td>" + esc(r.who) + "</td><td>" + esc(r.action) + "</td><td>" + esc(r.rec) + "</td><td>" + (r.cls ? esc(HC_CLS[r.cls]) : "") + "</td><td>" + (res ? "<b>" + HC_STATE[res.st] + "</b><br>" + esc(res.text) : "—") + "</td></tr>";
-    });
-    h += "</tbody></table>";
-    h += '<p class="pr-note">الحالة تُحسب تلقائيًا من بيانات التطبيق بتاريخ الطباعة، والبنود التي بلا حالة تُراقب يدويًا. تصنيف النقاط (CCP / OPRP / PRP) يقرره فريق الهاسب.</p>';
-    h += signHTML() + '<p class="pr-foot">أُعدّ من نظام فحص المخزون · ' + fmtDate(td) + "</p>";
-    $("print-area").innerHTML = h;
-    window.print();
-  }
   /* wipe all data of the current warehouse (typed confirmation), then reload to a clean start */
   $("m-wipe").addEventListener("click", function () {
     var er = $("m-wipe-err"), btn = $("m-wipe");
     hideErr(er);
     if (!store || !store.wipeAll || state.canWrite === false) { showErr(er, "غير متاح الآن."); return; }
     var nm = cleanWhName(whNameOf(whActive) || state.layout.name || "المخزن");
-    var typed = window.prompt("سيتم حذف كل بيانات «" + nm + "» نهائيًا (" + lotsText(state.lots.size) + " مسجّل) مع الأرشيف والتبخير والإجراءات والقراءات وخطة الهاسب، ويرجع من الصفر. باقي المخازن لا تتأثر.\nصدّر نسخة إكسل قبل الحذف لو محتاجها.\nاكتب كلمة «حذف» للتأكيد:");
+    var typed = window.prompt("سيتم حذف كل بيانات «" + nm + "» نهائيًا (" + lotsText(state.lots.size) + " مسجّل) مع الأرشيف والتبخير والإجراءات والقراءات، ويرجع من الصفر. باقي المخازن لا تتأثر.\nصدّر نسخة إكسل قبل الحذف لو محتاجها.\nاكتب كلمة «حذف» للتأكيد:");
     if (typed === null) return;
     if (typed.trim() !== "حذف") { showErr(er, "الكلمة غير مطابقة. لم يتم الحذف."); return; }
     btn.disabled = true;
     store.wipeAll().then(function () {
       try {
-        localStorage.removeItem(hcKey());
         Object.keys(localStorage).forEach(function (k) { if (k.indexOf("lots-rep-notes-" + whActive + "-") === 0) localStorage.removeItem(k); });
       } catch (e) { /* ignore */ }
       location.reload();
@@ -4406,7 +4023,6 @@ details.steps ol > li { min-width: 0; }
       var sub = "الشهر: " + ym.slice(5) + "/" + ym.slice(0, 4) + " · تاريخ الإصدار: " + fmtDate(todayISO());
       var secs = [
         ["تقرير الفحص الشهري لنشاط الحشرات", auditCapture(printReport)],
-        ["جدول مراقبة الهاسب (الحالة بتاريخ الطباعة)", auditCapture(printHaccp)],
         ["سجل عمليات التبخير", auditFum(ym)],
         ["سجل الإجراءات التصحيحية وقرارات الإفراج", auditCapa(ym, sub)],
         ["سجل الحرارة والرطوبة", auditClimate(ym, sub)]
@@ -4734,7 +4350,6 @@ details.steps ol > li { min-width: 0; }
     if (S.cleanupOld) S.cleanupOld();
     try { if (Date.now() - parseInt(localStorage.getItem("lots-rotated") || "0", 10) < 120000) setTimeout(function () { $("btn-sync").click(); }, 900); } catch (e) { /* ignore */ }
     if (store.getClimate) store.getClimate(climateFrom()).then(setClimate, function () { /* later */ });
-    loadHaccpFromStore();
     if (store.listCapa) capaLoad().then(function () { cpLoaded = true; render(); }, function () { /* later */ });
     if (store.getHub) store.getHub().then(function (h) { whList = normalizeHub(h); if (!whList.some(function (w) { return w.id === whActive; })) { switchWh("1"); return; } render(); }, function () { /* names load later */ });
   }
