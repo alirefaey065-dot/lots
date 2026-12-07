@@ -286,6 +286,9 @@ textarea { min-height: 84px; resize: vertical; }
 .fum { padding: 10px 12px; border-radius: 12px; border: 1.5px solid var(--live-line); background: var(--live-bg); color: var(--live-fg); font-size: 14px; font-weight: 600; line-height: 1.6; }
 .brand { display: flex; margin-bottom: 12px; }
 .brand img { display: block; box-sizing: content-box; height: 46px; width: auto; max-width: 100%; padding: 6px 12px; border-radius: 12px; border: 1.5px solid var(--line); background: #fff; }
+.rep-mode { display: flex; gap: 6px; margin-bottom: 12px; }
+.rep-mode button { flex: 1; padding: 9px 4px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--surface); color: var(--muted); font: inherit; font-weight: 700; font-size: 13.5px; cursor: pointer; }
+.rep-mode button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .rep-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .rep-box { padding: 10px 4px; border-radius: 12px; border: 1.5px solid var(--line); text-align: center; }
 .rep-box b { display: block; font-size: 22px; line-height: 1.2; }
@@ -576,6 +579,10 @@ details.steps ol > li { min-width: 0; }
           <input id="f-inspected" type="date">
         </div>
         <div class="field">
+          <label for="f-bags">عدد الأجولة المفحوصة <span class="opt">(اختياري)</span></label>
+          <input id="f-bags" type="number" min="0" max="99999" step="1" inputmode="numeric">
+        </div>
+        <div class="field">
           <label for="f-label">رقم المرص أو اسمه <span class="opt">(مطلوب)</span></label>
           <input id="f-label" type="text" maxlength="24">
         </div>
@@ -841,10 +848,19 @@ details.steps ol > li { min-width: 0; }
         <h2 id="rep-title" tabindex="-1">التقرير الشهري</h2>
         <button type="button" class="icon-btn" id="rep-close" aria-label="إغلاق"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
       </div>
-      <div class="field">
+      <div class="rep-mode" id="rep-mode" role="radiogroup" aria-label="نوع التقرير">
+        <button type="button" data-mode="month" aria-pressed="true">شهري</button>
+        <button type="button" data-mode="week" aria-pressed="false">أسبوعي</button>
+      </div>
+      <div class="field" id="rep-month-field">
         <label for="rep-month">الشهر</label>
         <input id="rep-month" type="month" placeholder="2026-11">
         <p class="hint">يُحسب من أرشيف الخلايا حسب تاريخ الفحص. لكل خلية نتيجة واحدة في اليوم.</p>
+      </div>
+      <div class="field" id="rep-week-field" hidden>
+        <label for="rep-week">يوم ضمن أسبوع الفحص</label>
+        <input id="rep-week" type="date">
+        <p class="hint">اختر أي يوم، وهيُحسب أسبوعه من السبت إلى الجمعة. يعرض نفس بيانات التقرير الشهري على مستوى الأسبوع، مع شكل خريطة المخزن في نهايته.</p>
       </div>
       <div id="rep-body" aria-live="polite"></div>
       <div class="field">
@@ -1898,6 +1914,7 @@ details.steps ol > li { min-width: 0; }
       status: s === "live" || s === "dead" || s === "clean" ? s : "",
       inspected: parseISO(raw.inspected) !== null ? raw.inspected : "",
       notes: typeof raw.notes === "string" ? raw.notes.slice(0, 300) : "",
+      bags: clampInt(raw.bags, 0, 99999, 0),
       example: raw.example === true
     };
   }
@@ -1990,7 +2007,7 @@ details.steps ol > li { min-width: 0; }
   }
   function sameLot(a, b) {
     a = a || {}; b = b || {};
-    return ["label", "produced", "status", "inspected", "notes"].every(function (k) { return (a[k] || "") === (b[k] || ""); });
+    return ["label", "produced", "status", "inspected", "notes", "bags"].every(function (k) { return (a[k] || "") === (b[k] || ""); });
   }
 
   /* archive entries: one per save or clear, kept in archive/<lot key> */
@@ -2004,6 +2021,7 @@ details.steps ol > li { min-width: 0; }
     if (snap.inspected) e.i = snap.inspected;
     if (snap.label) e.l = snap.label;
     if (snap.notes) e.n = snap.notes;
+    if (snap.bags) e.b = snap.bags;
     return e;
   }
   function normalizeEntry(raw) {
@@ -2018,7 +2036,8 @@ details.steps ol > li { min-width: 0; }
       s: s === "live" || s === "dead" || s === "clean" ? s : "",
       i: parseISO(raw.i) !== null ? raw.i : "",
       l: typeof raw.l === "string" ? raw.l.slice(0, 24) : "",
-      n: typeof raw.n === "string" ? raw.n.slice(0, 300) : ""
+      n: typeof raw.n === "string" ? raw.n.slice(0, 300) : "",
+      b: clampInt(raw.b, 0, 99999, 0)
     };
   }
   function byAtDesc(a, b) { return a.at < b.at ? 1 : a.at > b.at ? -1 : 0; }
@@ -2036,6 +2055,7 @@ details.steps ol > li { min-width: 0; }
       if (en.l) bits.push(en.l);
       if (en.p) bits.push("إنتاج " + fmtDate(en.p));
       if (en.i) bits.push("فحص " + fmtDate(en.i));
+      if (en.b) bits.push("أجولة مفحوصة: " + en.b);
       if (en.n) bits.push(en.n);
       var who = en.by && names ? names.get(en.by) : "";
       if (who) bits.push("بواسطة " + who);
@@ -2756,6 +2776,7 @@ details.steps ol > li { min-width: 0; }
     if (en.l) bits.push("<span>المرص: " + esc(en.l) + "</span>");
     if (en.p) bits.push('<span>إنتاج <span class="num">' + fmtDate(en.p) + "</span></span>");
     if (en.i) bits.push('<span>فحص <span class="num">' + fmtDate(en.i) + "</span></span>");
+    if (en.b) bits.push('<span>أجولة مفحوصة <span class="num">' + en.b + "</span></span>");
     var who = en.by ? (names.get(en.by) || "مستخدم") : "";
     var clear = en.t === "clear";
     return '<li class="log-item"><div class="log-top"><span class="num">' + fmtDateTime(en.at) + '</span><span class="tag' + (clear ? " clear" : "") + '">' + (clear ? "تفريغ الخلية" : "حفظ") + "</span></div>" +
@@ -2804,6 +2825,7 @@ details.steps ol > li { min-width: 0; }
     $("f-inspected").max = today;
     $("f-produced").value = l ? l.produced : "";
     $("f-inspected").value = l ? l.inspected : "";
+    $("f-bags").value = l && l.bags ? l.bags : "";
     $("f-label").value = l ? l.label : "";
     $("f-notes").value = l ? l.notes : "";
     setStatus(l ? l.status : "");
@@ -2847,13 +2869,14 @@ details.steps ol > li { min-width: 0; }
       produced: $("f-produced").value,
       status: checkedStatus(),
       inspected: $("f-inspected").value,
-      notes: $("f-notes").value.trim()
+      notes: $("f-notes").value.trim(),
+      bags: $("f-bags").value
     };
     var err = validateLot(d);
     if (err) { showErr($("lot-err"), err); return; }
     if (d.status && !d.inspected) d.inspected = todayISO();
     var doc = {};
-    ["label", "produced", "status", "inspected", "notes"].forEach(function (f) { if (d[f]) doc[f] = d[f]; });
+    ["label", "produced", "status", "inspected", "notes", "bags"].forEach(function (f) { if (d[f]) doc[f] = d[f]; });
     var nd = normalizeLot(doc), prev = state.lots.get(key) || null;
     if (prev && sameLot(prev, nd)) { closeDlg(dlgLot); toast("لا توجد تغييرات"); return; }
     var entry = makeEntry("save", nd, state.myId);
@@ -3375,11 +3398,11 @@ details.steps ol > li { min-width: 0; }
   function roundSet(status) {
     var it = rd.list[rd.i];
     if (!it || rd.busy || state.canWrite === false) return;
-    var prev = state.lots.get(it.key) || {}, src = { label: prev.label || "", produced: prev.produced || "", status: status, inspected: todayISO(), notes: prev.notes || "" };
+    var prev = state.lots.get(it.key) || {}, src = { label: prev.label || "", produced: prev.produced || "", status: status, inspected: todayISO(), notes: prev.notes || "", bags: prev.bags || 0 };
     var err = validateLot(src);
     if (err) { toast(err); return; }
     var doc = {};
-    ["label", "produced", "status", "inspected", "notes"].forEach(function (f) { if (src[f]) doc[f] = src[f]; });
+    ["label", "produced", "status", "inspected", "notes", "bags"].forEach(function (f) { if (src[f]) doc[f] = src[f]; });
     var nd = normalizeLot(doc);
     rd.busy = true;
     fumGuard(it.key, prev, nd).then(function (m) { if (m) throw { fumMsg: m }; return store.saveLot(it.key, doc); }).then(function () { return store.appendArchive(it.key, makeEntry("save", nd, state.myId)); }).then(function () {
@@ -3638,7 +3661,7 @@ details.steps ol > li { min-width: 0; }
   $("fifo-close").addEventListener("click", function () { closeDlg($("dlg-fifo")); });
 
   /* ---------- monthly infestation report ---------- */
-  var repArchive = null, repData = null, repBusy = false;
+  var repArchive = null, repData = null, repBusy = false, repMode = "month";
   function partName(pid) {
     var ps = state.layout.parts;
     for (var i = 0; i < ps.length; i++) if (String(ps[i].id) === String(pid)) return partTitle(i);
@@ -3646,6 +3669,38 @@ details.steps ol > li { min-width: 0; }
   }
   function pctText(x, t) { return t ? (Math.round(x * 1000 / t) / 10) + "%" : "—"; }
   /* one result per cell per inspection date (the latest save wins); only saves with a status count */
+  /* the work week here runs Saturday through Friday; given any date, find that week's Saturday and Friday */
+  function satFriRange(iso) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "");
+    if (!m) return null;
+    var d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])), back = (d.getUTCDay() + 1) % 7;
+    var start = new Date(d); start.setUTCDate(d.getUTCDate() - back);
+    var end = new Date(start); end.setUTCDate(start.getUTCDate() + 6);
+    var toISO = function (d) { return d.getUTCFullYear() + "-" + pad2(d.getUTCMonth() + 1) + "-" + pad2(d.getUTCDate()); };
+    return { start: toISO(start), end: toISO(end) };
+  }
+  /* same aggregation as monthReport, scoped to an inclusive date range instead of a calendar month */
+  function weekReport(archive, startISO, endISO) {
+    var best = new Map();
+    archive.forEach(function (list, key) {
+      (list || []).map(normalizeEntry).forEach(function (en) {
+        if (en.t !== "save" || !en.s || !en.i || en.i < startISO || en.i > endISO) return;
+        var id = key + "|" + en.i, old = best.get(id);
+        if (!old || en.at > old.en.at) best.set(id, { k: key, en: en });
+      });
+    });
+    var r = { start: startISO, end: endISO, total: 0, live: 0, dead: 0, clean: 0, parts: {}, lives: [], items: [] };
+    best.forEach(function (it) {
+      var k = parseKey(it.k), pid = k ? k.pid : "?", pr = r.parts[pid] || (r.parts[pid] = { total: 0, live: 0, dead: 0, clean: 0 });
+      r.total++; r[it.en.s]++; pr.total++; pr[it.en.s]++;
+      r.items.push(it);
+      if (it.en.s === "live") r.lives.push(it);
+    });
+    var byDate = function (a, b) { return a.en.i < b.en.i ? -1 : a.en.i > b.en.i ? 1 : 0; };
+    r.items.sort(byDate);
+    r.lives.sort(byDate);
+    return r;
+  }
   function monthReport(archive, ym) {
     var best = new Map();
     archive.forEach(function (list, key) {
@@ -3669,6 +3724,7 @@ details.steps ol > li { min-width: 0; }
   }
   function paintReport() {
     if (!repArchive) return;
+    if (repMode === "week") { paintWeekReport(); return; }
     var ym = $("rep-month").value, box = $("rep-body"), xl = $("rep-xl");
     if (!/^\d{4}-\d{2}$/.test(ym)) { repData = null; xl.disabled = true; box.innerHTML = '<p class="fine">اختر الشهر.</p>'; return; }
     var r = monthReport(repArchive, ym);
@@ -3681,6 +3737,36 @@ details.steps ol > li { min-width: 0; }
     h += '<p class="rep-rate">نسبة الإصابة (حي + ميت): <b>' + pctText(r.live + r.dead, r.total) + "</b><br>نسبة النشاط الحي: <b>" + pctText(r.live, r.total) + "</b></p>";
     h += '<h3 class="rep-h">اتجاه آخر 6 شهور</h3>' + trendSVG(repArchive, ym) + '<p class="fine">برتقالي: نسبة الإصابة (حي + ميت) · أحمر: النشاط الحي</p>';
     h += hotHTML(repArchive, false);
+    h += '<div class="rep-scroll"><table class="rep-tbl"><thead><tr><th>الجزء</th><th>فحوصات</th><th>حي</th><th>ميت</th><th>سليم</th><th>إصابة</th></tr></thead><tbody>';
+    h += Object.keys(r.parts).map(function (pid) {
+      var p = r.parts[pid];
+      return "<tr><td>" + esc(partName(pid)) + "</td><td>" + p.total + "</td><td>" + p.live + "</td><td>" + p.dead + "</td><td>" + p.clean + "</td><td>" + pctText(p.live + p.dead, p.total) + "</td></tr>";
+    }).join("") + "</tbody></table></div>";
+    if (r.lives.length) {
+      h += '<h3 class="rep-h">مرصات بنشاط حي (' + r.lives.length + ")</h3>";
+      h += '<ul class="rep-list">' + r.lives.slice(0, 30).map(function (it) {
+        var k = parseKey(it.k);
+        return "<li><b>" + esc(it.en.l || "بدون اسم") + "</b> · " + esc(partName(k ? k.pid : "")) + (k ? " · صف " + k.r + " · عمود " + k.c : "") + " · فحص " + fmtDate(it.en.i) + (it.en.n ? "<br><span>" + esc(it.en.n) + "</span>" : "") + "</li>";
+      }).join("") + "</ul>";
+      if (r.lives.length > 30) h += '<p class="fine">والباقي في ملف الإكسل.</p>';
+    }
+    h += expSectionHTML(false);
+    box.innerHTML = h;
+  }
+  function paintWeekReport() {
+    var wk = $("rep-week").value, box = $("rep-body"), xl = $("rep-xl"), rng = satFriRange(wk);
+    if (!rng) { repData = null; xl.disabled = true; box.innerHTML = '<p class="fine">اختر الأسبوع.</p>'; return; }
+    var r = weekReport(repArchive, rng.start, rng.end);
+    r.wk = wk;
+    repData = r;
+    xl.disabled = !r.total;
+    if (!r.total) { box.innerHTML = '<p class="fine">لا توجد فحوصات مسجّلة في هذا الأسبوع (' + fmtDate(rng.start) + " إلى " + fmtDate(rng.end) + ").</p>"; return; }
+    var h = '<p class="fine">من ' + fmtDate(rng.start) + " إلى " + fmtDate(rng.end) + "</p>";
+    h += '<div class="rep-grid">' + [["الفحوصات", r.total, ""], ["سليم", r.clean, "clean"], ["نشاط ميت", r.dead, "dead"], ["نشاط حي", r.live, "live"]].map(function (c) {
+      return '<div class="rep-box" data-k="' + c[2] + '"><b>' + c[1] + "</b><span>" + c[0] + "</span></div>";
+    }).join("") + "</div>";
+    h += '<p class="rep-rate">نسبة الإصابة (حي + ميت): <b>' + pctText(r.live + r.dead, r.total) + "</b><br>نسبة النشاط الحي: <b>" + pctText(r.live, r.total) + "</b></p>";
+    h += mapHTML(false);
     h += '<div class="rep-scroll"><table class="rep-tbl"><thead><tr><th>الجزء</th><th>فحوصات</th><th>حي</th><th>ميت</th><th>سليم</th><th>إصابة</th></tr></thead><tbody>';
     h += Object.keys(r.parts).map(function (pid) {
       var p = r.parts[pid];
@@ -3739,13 +3825,13 @@ details.steps ol > li { min-width: 0; }
         ws.getRow(nr + 1).height = Math.max(30, 15 * (ntx.split("\n").length + Math.floor(ntx.length / 70)));
       }
       var w2 = wb.addWorksheet("فحوصات الشهر", { views: [{ rightToLeft: true, state: "frozen", ySplit: 1 }] });
-      var heads = [["تاريخ الفحص", 15], ["الجزء", 14], ["الصف", 8], ["العمود", 8], ["رقم / اسم المرص", 18], ["تاريخ الإنتاج", 15], ["الحالة", 14], ["ملاحظات", 40], ["بواسطة", 16]];
+      var heads = [["تاريخ الفحص", 15], ["الجزء", 14], ["الصف", 8], ["العمود", 8], ["رقم / اسم المرص", 18], ["تاريخ الإنتاج", 15], ["الحالة", 14], ["الأجولة المفحوصة", 14], ["ملاحظات", 40], ["بواسطة", 16]];
       heads.forEach(function (h, i) { w2.getColumn(i + 1).width = h[1]; xlHead(w2.getCell(1, i + 1), h[0]); });
       w2.getRow(1).height = 30;
       r.items.forEach(function (it, ri) {
         var en = it.en, k = parseKey(it.k), n = ri + 2;
-        var vals = [xlDate(en.i), partName(k ? k.pid : ""), k ? k.r : "", k ? k.c : "", en.l, xlDate(en.p), WORD[en.s], en.n, en.by ? (names.get(en.by) || "مستخدم") : ""];
-        vals.forEach(function (v, i) { var c = w2.getCell(n, i + 1); c.value = v === "" ? null : v; xlBody(c, i === 7, i === 7); });
+        var vals = [xlDate(en.i), partName(k ? k.pid : ""), k ? k.r : "", k ? k.c : "", en.l, xlDate(en.p), WORD[en.s], en.b || "", en.n, en.by ? (names.get(en.by) || "مستخدم") : ""];
+        vals.forEach(function (v, i) { var c = w2.getCell(n, i + 1); c.value = v === "" ? null : v; xlBody(c, i === 8, i === 8); });
         w2.getCell(n, 1).numFmt = "dd/mm/yyyy";
         w2.getCell(n, 6).numFmt = "dd/mm/yyyy";
         var sc = w2.getCell(n, 7);
@@ -3770,6 +3856,87 @@ details.steps ol > li { min-width: 0; }
       return wb.xlsx.writeBuffer();
     }).then(function (buf) {
       return downloadsCap.save({ filename: "monthly-report-" + (whActive === "1" ? "" : whActive + "-") + r.ym.slice(5) + "-" + r.ym.slice(0, 4) + ".xlsx", data: new Blob([buf], { type: XLSX_MIME }) });
+    }).then(function () {
+      toast("تم حفظ ملف الإكسل");
+    }, function (ex) {
+      if (ex && ex.code === "declined") return;
+      toast(ex && ex.message === "exceljs_load" ? "تعذّر تحميل مكتبة الإكسل. تحقق من الاتصال وحاول مرة أخرى." : "تعذّر تجهيز الملف. حاول مرة أخرى.");
+    }).then(function () { repBusy = false; btn.disabled = !repData || !repData.total; });
+  }
+  function exportWeekReport() {
+    if (!repData || !repData.total || repBusy || !downloadsCap) return;
+    var r = repData, btn = $("rep-xl"), X = null;
+    repBusy = true;
+    btn.disabled = true;
+    loadExcelJS().then(function (x) {
+      X = x;
+      return resolveNames(r.items.map(function (it) { return it.en.by; }));
+    }).then(function (names) {
+      var wb = new X.Workbook();
+      wb.creator = "نظام الجودة";
+      wb.created = new Date();
+      var put = function (sh, row, vals, head) {
+        vals.forEach(function (v, i) { var c = sh.getCell(row, i + 1); if (head) xlHead(c, v); else { c.value = v; xlBody(c, false, false); } });
+      };
+      var ws = wb.addWorksheet("ملخص الأسبوع", { views: [{ rightToLeft: true }] });
+      [26, 14, 10, 10, 10, 16].forEach(function (w, i) { ws.getColumn(i + 1).width = w; });
+      put(ws, 1, ["تقرير الفحص الأسبوعي", fmtDate(r.start) + " إلى " + fmtDate(r.end)], true);
+      put(ws, 2, ["عدد الفحوصات", r.total]);
+      put(ws, 3, ["سليم", r.clean]);
+      put(ws, 4, ["نشاط ميت", r.dead]);
+      put(ws, 5, ["نشاط حي", r.live]);
+      put(ws, 6, ["نسبة الإصابة (حي + ميت)", (r.live + r.dead) / r.total]);
+      put(ws, 7, ["نسبة النشاط الحي", r.live / r.total]);
+      ws.getCell(6, 2).numFmt = "0.0%";
+      ws.getCell(7, 2).numFmt = "0.0%";
+      put(ws, 9, ["الجزء", "الفحوصات", "حي", "ميت", "سليم", "نسبة الإصابة"], true);
+      Object.keys(r.parts).forEach(function (pid, i) {
+        var p = r.parts[pid];
+        put(ws, 10 + i, [partName(pid), p.total, p.live, p.dead, p.clean, (p.live + p.dead) / p.total]);
+        ws.getCell(10 + i, 6).numFmt = "0.0%";
+      });
+      var ntx = ($("rep-notes").value || "").trim();
+      if (ntx) {
+        var nr = 11 + Object.keys(r.parts).length, nc = ws.getCell(nr + 1, 1);
+        put(ws, nr, ["ملاحظات وإجراءات تصحيحية"], true);
+        nc.value = ntx;
+        xlBody(nc, true, true);
+        ws.mergeCells(nr + 1, 1, nr + 1, 6);
+        ws.getRow(nr + 1).height = Math.max(30, 15 * (ntx.split("\n").length + Math.floor(ntx.length / 70)));
+      }
+      buildMapSheet(wb);
+      var w2 = wb.addWorksheet("فحوصات الأسبوع", { views: [{ rightToLeft: true, state: "frozen", ySplit: 1 }] });
+      var heads = [["تاريخ الفحص", 15], ["الجزء", 14], ["الصف", 8], ["العمود", 8], ["رقم / اسم المرص", 18], ["تاريخ الإنتاج", 15], ["الحالة", 14], ["الأجولة المفحوصة", 14], ["ملاحظات", 40], ["بواسطة", 16]];
+      heads.forEach(function (h, i) { w2.getColumn(i + 1).width = h[1]; xlHead(w2.getCell(1, i + 1), h[0]); });
+      w2.getRow(1).height = 30;
+      r.items.forEach(function (it, ri) {
+        var en = it.en, k = parseKey(it.k), n = ri + 2;
+        var vals = [xlDate(en.i), partName(k ? k.pid : ""), k ? k.r : "", k ? k.c : "", en.l, xlDate(en.p), WORD[en.s], en.b || "", en.n, en.by ? (names.get(en.by) || "مستخدم") : ""];
+        vals.forEach(function (v, i) { var c = w2.getCell(n, i + 1); c.value = v === "" ? null : v; xlBody(c, i === 8, i === 8); });
+        w2.getCell(n, 1).numFmt = "dd/mm/yyyy";
+        w2.getCell(n, 6).numFmt = "dd/mm/yyyy";
+        var sc = w2.getCell(n, 7);
+        sc.fill = xlSolid(XL[en.s].fill);
+        sc.font = { name: XL_FONT, size: 11, bold: true, color: { argb: XL[en.s].font } };
+      });
+      w2.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: heads.length } };
+      var xrows = expiryRows(state.lots, state.layout, todayISO());
+      if (xrows.length) {
+        var w3 = wb.addWorksheet("الصلاحية الحالية", { views: [{ rightToLeft: true, state: "frozen", ySplit: 1 }] });
+        var h3 = [["الجزء", 14], ["الصف", 8], ["العمود", 8], ["رقم / اسم المرص", 18], ["تاريخ الإنتاج", 15], ["تاريخ الانتهاء", 15], ["المتبقي (يوم)", 15], ["الحالة", 16]];
+        h3.forEach(function (hd, i) { w3.getColumn(i + 1).width = hd[1]; xlHead(w3.getCell(1, i + 1), hd[0]); });
+        w3.getRow(1).height = 30;
+        xrows.forEach(function (x, i) {
+          var n3 = i + 2, v3 = [partName(x.k.pid), x.k.r, x.k.c, x.l.label || "", xlDate(x.l.produced), xlDate(x.ex.x), x.ex.left, x.ex.st === "x" ? "منتهي" : x.ex.st === "s" ? "قرب الانتهاء" : "ساري"];
+          v3.forEach(function (v, j) { var c3 = w3.getCell(n3, j + 1); c3.value = v === "" ? null : v; xlBody(c3, false, false); });
+          w3.getCell(n3, 5).numFmt = "dd/mm/yyyy";
+          w3.getCell(n3, 6).numFmt = "dd/mm/yyyy";
+        });
+        w3.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: h3.length } };
+      }
+      return wb.xlsx.writeBuffer();
+    }).then(function (buf) {
+      return downloadsCap.save({ filename: "weekly-report-" + (whActive === "1" ? "" : whActive + "-") + r.start + "_" + r.end + ".xlsx", data: new Blob([buf], { type: XLSX_MIME }) });
     }).then(function () {
       toast("تم حفظ ملف الإكسل");
     }, function (ex) {
@@ -3804,6 +3971,61 @@ details.steps ol > li { min-width: 0; }
     var top = function (o, label) { return Object.keys(o).sort(function (a, b) { return o[b] - o[a]; }).slice(0, 3).map(function (k) { return label(k) + " (" + o[k] + ")"; }).join("، "); };
     var note = "إجمالي الاكتشافات: <b>" + tot + "</b><br>أكثر الصفوف تكرارًا: " + top(rowT, function (k) { var a = k.split("|"); return esc(partName(a[0])) + " صف " + a[1]; }) + "<br>أكثر الأعمدة تكرارًا: " + top(colT, function (k) { return "عمود " + k; }) + "<br>الأصفر: اكتشاف واحد · البرتقالي: اثنان · الأحمر: ثلاثة أو أكثر";
     return h + '<svg class="hot" viewBox="0 0 ' + W + " " + y + '" width="' + W + '" role="img" aria-label="خريطة بؤر النشاط الحي">' + g + "</svg><p" + cls + ">" + note + "</p>";
+  }
+  /* current shape of the warehouse map, each cell colored by its live status now — for the weekly report */
+  function mapHTML(print) {
+    var L = state.layout, cs = Math.max(6, Math.min(14, Math.floor(300 / L.cols))), W = L.cols * (cs + 1), y = 0, g = "";
+    var FILL = { clean: "#1a5a2f", dead: "#6f4300", live: "#92170e", unchecked: "#566573" };
+    L.parts.forEach(function (p) {
+      for (var r = 1; r <= p.rows; r++, y += cs + 1) {
+        for (var c = 1; c <= L.cols; c++) {
+          var st = lotState(state.lots.get(lotKey(p.id, r, c))), x = W - c * (cs + 1);
+          var fillAttr = st === "empty" ? ' fill="currentColor" fill-opacity=".12"' : ' fill="' + FILL[st] + '"';
+          g += '<rect x="' + x + '" y="' + y + '" width="' + cs + '" height="' + cs + '" rx="2"' + fillAttr + "><title>" + esc(partName(p.id)) + " · صف " + r + " · عمود " + c + " · " + WORD[st] + "</title></rect>";
+        }
+      }
+      y += 9;
+    });
+    var h = (print ? "<h2>" : '<h3 class="rep-h">') + "شكل خريطة المخزن (نهاية الأسبوع)" + (print ? "</h2>" : "</h3>");
+    var note = "أحمر: نشاط حي · كهرماني: نشاط ميت · أخضر: سليم · رمادي: لم يُفحص بعد";
+    return h + '<svg class="hot" viewBox="0 0 ' + W + " " + y + '" width="' + W + '" role="img" aria-label="خريطة المخزن">' + g + "</svg><p" + (print ? "" : ' class="fine"') + ">" + note + "</p>";
+  }
+  /* same map, as a native colored grid on its own Excel sheet (for the weekly report workbook) */
+  function buildMapSheet(wb) {
+    var L = state.layout, FILL = { clean: XL.clean.font, dead: XL.dead.font, live: XL.live.font, unchecked: XL_MUTED, empty: "FFF3F5F7" };
+    var ws = wb.addWorksheet("شكل خريطة المخزن", { views: [{ rightToLeft: true, showGridLines: false }] });
+    var c;
+    for (c = 1; c <= L.cols; c++) ws.getColumn(c).width = 2.6;
+    ws.getColumn(L.cols + 2).width = 3;
+    ws.getColumn(L.cols + 3).width = 14;
+    [["نشاط حي", "live"], ["نشاط ميت", "dead"], ["سليم", "clean"], ["لم يُفحص", "unchecked"]].forEach(function (it, i) {
+      var sw = ws.getCell(i + 1, L.cols + 2), lb = ws.getCell(i + 1, L.cols + 3);
+      sw.fill = xlSolid(FILL[it[1]]);
+      sw.border = xlBox("FFCFD6DC");
+      lb.value = it[0];
+      lb.font = { name: XL_FONT, size: 10, color: { argb: XL_INK } };
+      lb.alignment = { horizontal: "right", vertical: "middle" };
+    });
+    var row = 1;
+    L.parts.forEach(function (p, pi) {
+      var title = ws.getCell(row, 1);
+      title.value = partTitle(pi);
+      title.font = { name: XL_FONT, size: 11, bold: true, color: { argb: XL_INK } };
+      ws.mergeCells(row, 1, row, Math.max(1, L.cols));
+      row++;
+      for (var r = 1; r <= p.rows; r++) {
+        ws.getRow(row).height = 14;
+        for (c = 1; c <= L.cols; c++) {
+          var lot = state.lots.get(lotKey(p.id, r, c)), st = lotState(lot), cell = ws.getCell(row, c);
+          cell.fill = xlSolid(FILL[st]);
+          cell.border = xlBox("FFCFD6DC");
+          if (st !== "empty") cell.note = (lot && lot.label ? lot.label + " · " : "") + "صف " + r + " · عمود " + c + " · " + WORD[st];
+        }
+        row++;
+      }
+      row++;
+    });
+    return ws;
   }
   /* trend of the infestation rate over the last 6 months (inline SVG, oldest month on the right) */
   function trendSVG(archive, ym) {
@@ -4089,7 +4311,7 @@ details.steps ol > li { min-width: 0; }
       return m ? m[3] + "-" + m[2] + "-" + m[1] : /^\d{4}-\d{2}-\d{2}$/.test(txt || "") ? txt : "";
     }
     $("cal-m").innerHTML = CAL_MONTHS.map(function (m, i) { return '<option value="' + i + '">' + m + "</option>"; }).join("");
-    ["f-produced", "f-inspected", "cf-dd", "cf-due", "fm-d", "cl-date"].forEach(function (id) {
+    ["f-produced", "f-inspected", "cf-dd", "cf-due", "fm-d", "cl-date", "rep-week"].forEach(function (id) {
       var el = $(id);
       if (!el) return;
       var cur = desc.get.call(el);
@@ -4118,7 +4340,7 @@ details.steps ol > li { min-width: 0; }
     $("cal-close").addEventListener("click", function () { closeDlg($("dlg-cal")); });
     $("dlg-cal").addEventListener("click", function (e) { if (e.target === $("dlg-cal")) closeDlg($("dlg-cal")); });
   })();
-  function repNotesKey() { return "lots-rep-notes-" + whActive + "-" + $("rep-month").value; }
+  function repNotesKey() { return "lots-rep-notes-" + whActive + "-" + (repMode === "week" ? "w" + $("rep-week").value : $("rep-month").value); }
   function loadRepNotes() {
     var v = "";
     try { v = localStorage.getItem(repNotesKey()) || ""; } catch (e) { /* none */ }
@@ -4159,10 +4381,51 @@ details.steps ol > li { min-width: 0; }
     $("print-area").innerHTML = h;
     window.print();
   }
-  $("rep-print").addEventListener("click", printReport);
+  function printWeekReport() {
+    if (!repData || !repData.total) { toast("لا توجد فحوصات لهذا الأسبوع"); return; }
+    var r = repData, wn = whNameOf(whActive) || state.layout.name || "المخزن", logo = document.querySelector(".brand img");
+    var th = function (cells) { return "<tr>" + cells.map(function (c) { return "<th>" + c + "</th>"; }).join("") + "</tr>"; };
+    var td = function (cells) { return "<tr>" + cells.map(function (c) { return "<td>" + c + "</td>"; }).join("") + "</tr>"; };
+    var h = '<div class="pr-head">' + (logo ? '<img src="' + logo.src + '" alt="">' : "") + "<div><h1>تقرير الفحص الأسبوعي لنشاط الحشرات</h1><p>المخزن: " + esc(wn) + " · الأسبوع: " + fmtDate(r.start) + " إلى " + fmtDate(r.end) + " · تاريخ الإصدار: " + fmtDate(todayISO()) + "</p></div></div>";
+    h += '<h2>ملخص الأسبوع</h2><table class="pr-t">' + th(["عدد الفحوصات", "سليم", "نشاط ميت", "نشاط حي", "نسبة الإصابة (حي + ميت)", "نسبة النشاط الحي"]) + td([r.total, r.clean, r.dead, r.live, pctText(r.live + r.dead, r.total), pctText(r.live, r.total)]) + "</table>";
+    h += mapHTML(true);
+    h += '<h2>حسب الجزء</h2><table class="pr-t">' + th(["الجزء", "الفحوصات", "حي", "ميت", "سليم", "نسبة الإصابة"]) + Object.keys(r.parts).map(function (pid) {
+      var p = r.parts[pid];
+      return td([esc(partName(pid)), p.total, p.live, p.dead, p.clean, pctText(p.live + p.dead, p.total)]);
+    }).join("") + "</table>";
+    h += "<h2>مرصات بنشاط حي (" + r.lives.length + ")</h2>";
+    if (r.lives.length) {
+      h += '<table class="pr-t">' + th(["#", "المرص", "الجزء", "الصف", "العمود", "تاريخ الفحص", "ملاحظات"]) + r.lives.slice(0, 200).map(function (it, i) {
+        var k = parseKey(it.k);
+        return td([i + 1, esc(it.en.l || "بدون اسم"), esc(partName(k ? k.pid : "")), k ? k.r : "", k ? k.c : "", fmtDate(it.en.i), esc(it.en.n)]);
+      }).join("") + "</table>";
+    } else h += "<p>لا توجد مرصات بنشاط حي في هذا الأسبوع.</p>";
+    h += expSectionHTML(true);
+    var nt = ($("rep-notes").value || "").trim();
+    h += "<h2>ملاحظات وإجراءات تصحيحية</h2>" + (nt ? '<p class="pr-notes">' + esc(nt).replace(/\n/g, "<br>") + "</p>" : '<div class="pr-lines"><div></div><div></div><div></div><div></div></div>');
+    h += signHTML();
+    h += '<p class="pr-foot">أُعدّ من نظام فحص المخزون · ' + fmtDate(todayISO()) + "</p>";
+    $("print-area").innerHTML = h;
+    window.print();
+  }
+  $("rep-print").addEventListener("click", function () { if (repMode === "week") printWeekReport(); else printReport(); });
+  $("rep-mode").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-mode]");
+    if (!b || b.getAttribute("aria-pressed") === "true") return;
+    repMode = b.getAttribute("data-mode");
+    $("rep-mode").querySelectorAll("button").forEach(function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
+    $("rep-month-field").hidden = repMode !== "month";
+    $("rep-week-field").hidden = repMode !== "week";
+    $("rep-title").textContent = repMode === "week" ? "التقرير الأسبوعي" : "التقرير الشهري";
+    $("rep-audit").hidden = repMode === "week";
+    if (repMode === "week" && !$("rep-week").value) $("rep-week").value = todayISO();
+    loadRepNotes();
+    paintReport();
+  });
   $("btn-report").addEventListener("click", function () {
     if (state.loading || !store) { toast("انتظر تحميل البيانات"); return; }
     if (!$("rep-month").value) $("rep-month").value = todayISO().slice(0, 7);
+    if (!$("rep-week").value) $("rep-week").value = todayISO();
     loadRepNotes();
     fillSign($("sg-rep"));
     repArchive = null;
@@ -4174,7 +4437,8 @@ details.steps ol > li { min-width: 0; }
     });
   });
   $("rep-month").addEventListener("input", function () { loadRepNotes(); paintReport(); });
-  $("rep-xl").addEventListener("click", exportMonthReport);
+  $("rep-week").addEventListener("input", function () { loadRepNotes(); paintReport(); });
+  $("rep-xl").addEventListener("click", function () { if (repMode === "week") exportWeekReport(); else exportMonthReport(); });
   $("rep-close").addEventListener("click", function () { closeDlg($("dlg-rep")); });
 
   /* ---------- fumigation notice, cell archive export, archive clearing ---------- */
@@ -4211,21 +4475,21 @@ details.steps ol > li { min-width: 0; }
         wb.creator = "نظام الجودة";
         wb.created = new Date();
         var ws = wb.addWorksheet("أرشيف الخلية", { views: [{ rightToLeft: true, state: "frozen", ySplit: 1 }] });
-        var heads = [["التاريخ والوقت", 20], ["الحدث", 14], ["رقم / اسم المرص", 18], ["تاريخ الإنتاج", 15], ["الحالة", 14], ["تاريخ الفحص", 15], ["ملاحظات", 40], ["بواسطة", 16], ["تاريخ الانتهاء", 15]];
+        var heads = [["التاريخ والوقت", 20], ["الحدث", 14], ["رقم / اسم المرص", 18], ["تاريخ الإنتاج", 15], ["الحالة", 14], ["تاريخ الفحص", 15], ["الأجولة المفحوصة", 14], ["ملاحظات", 40], ["بواسطة", 16], ["تاريخ الانتهاء", 15]];
         heads.forEach(function (h, i) { ws.getColumn(i + 1).width = h[1]; xlHead(ws.getCell(1, i + 1), h[0]); });
         ws.getRow(1).height = 30;
         rows.forEach(function (en, ri) {
           var n = ri + 2, who = en.by ? (names.get(en.by) || "مستخدم") : "";
-          var vals = [xlDateTime(en.at), en.t === "clear" ? "تفريغ الخلية" : "حفظ", en.l, xlDate(en.p), en.s ? WORD[en.s] : (en.t === "save" ? WORD.unchecked : ""), xlDate(en.i), en.n, who, xlDate(expOf(en.p))];
+          var vals = [xlDateTime(en.at), en.t === "clear" ? "تفريغ الخلية" : "حفظ", en.l, xlDate(en.p), en.s ? WORD[en.s] : (en.t === "save" ? WORD.unchecked : ""), xlDate(en.i), en.b || "", en.n, who, xlDate(expOf(en.p))];
           vals.forEach(function (v, i) {
             var cl = ws.getCell(n, i + 1);
             cl.value = v === "" ? null : v;
-            xlBody(cl, i === 6, i === 6);
+            xlBody(cl, i === 7, i === 7);
           });
           ws.getCell(n, 1).numFmt = "dd/mm/yyyy hh:mm";
           ws.getCell(n, 4).numFmt = "dd/mm/yyyy";
           ws.getCell(n, 6).numFmt = "dd/mm/yyyy";
-          ws.getCell(n, 9).numFmt = "dd/mm/yyyy";
+          ws.getCell(n, 10).numFmt = "dd/mm/yyyy";
           if (en.s) {
             var sc = ws.getCell(n, 5);
             sc.fill = xlSolid(XL[en.s].fill);
