@@ -286,9 +286,6 @@ textarea { min-height: 84px; resize: vertical; }
 .fum { padding: 10px 12px; border-radius: 12px; border: 1.5px solid var(--live-line); background: var(--live-bg); color: var(--live-fg); font-size: 14px; font-weight: 600; line-height: 1.6; }
 .brand { display: flex; margin-bottom: 12px; }
 .brand img { display: block; box-sizing: content-box; height: 46px; width: auto; max-width: 100%; padding: 6px 12px; border-radius: 12px; border: 1.5px solid var(--line); background: #fff; }
-.rep-mode { display: flex; gap: 6px; margin-bottom: 12px; }
-.rep-mode button { flex: 1; padding: 9px 4px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--surface); color: var(--muted); font: inherit; font-weight: 700; font-size: 13.5px; cursor: pointer; }
-.rep-mode button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .rep-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .rep-box { padding: 10px 4px; border-radius: 12px; border: 1.5px solid var(--line); text-align: center; }
 .rep-box b { display: block; font-size: 22px; line-height: 1.2; }
@@ -484,7 +481,8 @@ body::after { content: ""; position: fixed; inset: env(safe-area-inset-top, 0px)
 .fine { margin: 0; font-size: 12.5px; color: var(--muted); }
 .ltr { direction: ltr; unicode-bidi: isolate; display: inline-block; }
 textarea.ltr, input.ltr { display: block; text-align: left; font-family: var(--font-mono); font-size: 14px; }
-#m-link { direction: ltr; text-align: left; font-family: var(--font-mono); font-size: 13px; color: var(--muted); }
+#m-link, #m-vlink { direction: ltr; text-align: left; font-family: var(--font-mono); font-size: 13px; color: var(--muted); }
+.linkbox + .linkbox { padding-top: 14px; border-top: 1px solid var(--line); }
 .linkbox { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .row2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
 .row2.namerow { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
@@ -499,6 +497,14 @@ details.steps ol { margin: 0; padding: 0 22px 14px 0; display: grid; grid-templa
 details.steps ol > li { min-width: 0; }
 .chk { display: flex; align-items: flex-start; gap: 10px; font-size: 14.5px; }
 .chk input { width: 20px; height: 20px; margin: 2px 0 0; flex: none; }
+/* read-only (view link) mode: highlight of cells that just changed, and the recent-changes list */
+body.viewer #btn-round { display: none !important; }
+.cell[data-new="1"] { position: relative; z-index: 2; box-shadow: 0 0 0 3px var(--accent); }
+.log-pos { font-size: 14.5px; font-weight: 700; }
+@media (prefers-reduced-motion: no-preference) {
+  .cell[data-new="1"] { animation: lotnew 1.3s ease-in-out 4; }
+  @keyframes lotnew { 0%, 100% { box-shadow: 0 0 0 3px var(--accent); } 50% { box-shadow: 0 0 0 7px var(--note-bg); } }
+}
 .app-credit { margin: 10px 0 2px; padding: 10px 8px 0; border-top: 1px solid var(--line); text-align: center; font-size: 11px; font-weight: 500; color: var(--muted); opacity: .75; }
 </style>
 </head>
@@ -524,6 +530,7 @@ details.steps ol > li { min-width: 0; }
           <button type="button" class="icon-btn" id="btn-plan" aria-label="خطة الفحص اليوم"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/></svg></button>
           <button type="button" class="icon-btn" id="btn-fifo" aria-label="ترتيب الصرف والتنبيهات"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></button>
           <button type="button" class="icon-btn" id="btn-report" aria-label="تقرير شهري"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20V10M12 20V4M19 20v-7"/></svg></button>
+          <button type="button" class="icon-btn" id="btn-changes" aria-label="آخر التغييرات على الخريطة" hidden><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7.5V12l3 2"/></svg></button>
           <button type="button" class="icon-btn" id="btn-sync" aria-label="المزامنة والنسخ الاحتياطي"></button>
           <button type="button" class="icon-btn" id="btn-settings" aria-label="تعديل تقسيمة المخزن">
             <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>
@@ -577,10 +584,6 @@ details.steps ol > li { min-width: 0; }
         <div class="field">
           <label for="f-inspected">تاريخ الفحص</label>
           <input id="f-inspected" type="date">
-        </div>
-        <div class="field">
-          <label for="f-bags">عدد الأجولة المفحوصة <span class="opt">(اختياري)</span></label>
-          <input id="f-bags" type="number" min="0" max="99999" step="1" inputmode="numeric">
         </div>
         <div class="field">
           <label for="f-label">رقم المرص أو اسمه <span class="opt">(مطلوب)</span></label>
@@ -658,6 +661,20 @@ details.steps ol > li { min-width: 0; }
         <button type="button" class="btn primary" id="wh-add">إضافة المخزن</button>
         <button type="button" class="btn" id="wh-rename">تغيير اسم المخزن الحالي</button>
         <button type="button" class="btn danger" id="wh-del" hidden>حذف المخزن الحالي</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="dlg-changes" class="sheet" aria-labelledby="ch-title">
+    <div class="sheet-in">
+      <div class="sheet-head">
+        <h2 id="ch-title" tabindex="-1">آخر التغييرات على الخريطة</h2>
+        <button type="button" class="icon-btn" id="ch-close" aria-label="إغلاق"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+      </div>
+      <p class="hint">آخر ما اتسجّل على مرصات المخزن المفتوح، من الأحدث للأقدم.</p>
+      <div id="ch-body" aria-live="polite"></div>
+      <div class="actions">
+        <button type="button" class="btn" id="ch-refresh">تحديث</button>
       </div>
     </div>
   </dialog>
@@ -848,19 +865,10 @@ details.steps ol > li { min-width: 0; }
         <h2 id="rep-title" tabindex="-1">التقرير الشهري</h2>
         <button type="button" class="icon-btn" id="rep-close" aria-label="إغلاق"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
       </div>
-      <div class="rep-mode" id="rep-mode" role="radiogroup" aria-label="نوع التقرير">
-        <button type="button" data-mode="month" aria-pressed="true">شهري</button>
-        <button type="button" data-mode="week" aria-pressed="false">أسبوعي</button>
-      </div>
-      <div class="field" id="rep-month-field">
+      <div class="field">
         <label for="rep-month">الشهر</label>
         <input id="rep-month" type="month" placeholder="2026-11">
         <p class="hint">يُحسب من أرشيف الخلايا حسب تاريخ الفحص. لكل خلية نتيجة واحدة في اليوم.</p>
-      </div>
-      <div class="field" id="rep-week-field" hidden>
-        <label for="rep-week">يوم ضمن أسبوع الفحص</label>
-        <input id="rep-week" type="date">
-        <p class="hint">اختر أي يوم، وهيُحسب أسبوعه من السبت إلى الجمعة. يعرض نفس بيانات التقرير الشهري على مستوى الأسبوع، مع شكل خريطة المخزن في نهايته.</p>
       </div>
       <div id="rep-body" aria-live="polite"></div>
       <div class="field">
@@ -892,6 +900,7 @@ details.steps ol > li { min-width: 0; }
           <p class="hint">يُسجَّل اسمك مع كل تعديل في أرشيف المرص.</p>
         </div>
         <p class="err" id="w-err" role="alert" hidden></p>
+        <p class="fine" id="w-viewnote" hidden>الرابط اللي وصلك رابط «قراءة فقط»: هتتابع الخريطة وآخر التغييرات لحظة بلحظة، من غير ما تقدر تعدّل حاجة. اكتب اسمك واضغط «لدي رابط مشاركة».</p>
         <div class="actions">
           <button type="button" class="btn primary" id="w-local">ابدأ على هذا الجهاز</button>
           <button type="button" class="btn" id="w-cloud">ربط مزامنة بين الأجهزة</button>
@@ -903,19 +912,28 @@ details.steps ol > li { min-width: 0; }
       <section class="sv" id="v-main" hidden>
         <p class="lead" id="m-status"></p>
         <div class="linkbox" id="m-share" hidden>
-          <label class="lbl" for="m-link">رابط المشاركة</label>
+          <label class="lbl" for="m-link">رابط التعديل (للموظفين)</label>
           <input id="m-link" type="text" readonly dir="ltr">
           <div class="row2">
             <button type="button" class="btn small" id="m-copy">نسخ الرابط</button>
             <button type="button" class="btn small" id="m-sharebtn">مشاركة</button>
           </div>
-          <p class="fine">أي شخص لديه هذا الرابط يستطيع عرض بيانات المخزن وتعديلها. أرسله لموظفيك فقط.</p>
+          <p class="fine">اللي معاه الرابط ده يقدر يشوف بيانات المخزن ويعدّلها. ابعته للموظفين اللي هيسجّلوا بس.</p>
+        </div>
+        <div class="linkbox" id="m-vshare" hidden>
+          <label class="lbl" for="m-vlink">رابط القراءة فقط (للمتابعة)</label>
+          <input id="m-vlink" type="text" readonly dir="ltr">
+          <div class="row2">
+            <button type="button" class="btn small" id="m-vcopy">نسخ الرابط</button>
+            <button type="button" class="btn small" id="m-vsharebtn">مشاركة</button>
+          </div>
+          <p class="fine">اللي معاه الرابط ده بيشوف الخريطة وآخر التغييرات لحظة بلحظة، ومش بيقدر يعدّل أو يمسح حاجة من داخل البرنامج. المنع ده من داخل البرنامج نفسه، فابعته لناس تثق فيهم.</p>
         </div>
         <div class="actions" id="m-local" hidden>
           <button type="button" class="btn primary" id="m-connect">ربط مزامنة بين الأجهزة</button>
           <button type="button" class="btn" id="m-joinbtn">لدي رابط مشاركة</button>
         </div>
-        <div class="field">
+        <div class="field" id="m-name-wrap">
           <label for="m-name">اسمك في الأرشيف</label>
           <div class="row2 namerow"><input id="m-name" type="text" maxlength="24"><button type="button" class="btn small" id="m-savename">حفظ الاسم</button></div>
         </div>
@@ -940,12 +958,12 @@ details.steps ol > li { min-width: 0; }
           <option value="-1">متتحذفش</option>
         </select>
         <button type="button" class="btn small" id="m-rotate" data-armed="0">تغيير رابط المزامنة</button>
-        <p class="hint">لو حد خرج من الفريق: بيعمل رابط جديد وينسخ له كل البيانات (كل المخازن والتبخير والإجراءات والقراءات) وبيتأكد إنها وصلت كاملة قبل أي حذف. ابعت الرابط الجديد للفريق اللي فاضل بس. الحذف التلقائي بيتنفذ من الجهاز ده أول ما تفتح البرنامج بعد الميعاد، وفيه فرصة تلغيه.</p>
+        <p class="hint">لو حد خرج من الفريق: بيعمل رابط جديد وينسخ له كل البيانات (كل المخازن والتبخير والإجراءات والقراءات) وبيتأكد إنها وصلت كاملة قبل أي حذف. ابعت رابط التعديل الجديد للفريق اللي فاضل، ورابط القراءة الجديد لمتابعيك (الروابط القديمة بتبطّل تتحدّث). الحذف التلقائي بيتنفذ من الجهاز ده أول ما تفتح البرنامج بعد الميعاد، وفيه فرصة تلغيه.</p>
         <p class="hint" id="m-pend" hidden></p>
         <button type="button" class="btn small" id="m-pend-cancel" hidden>إلغاء الحذف المجدول</button>
         <button type="button" class="btn small danger" id="m-pend-now" data-armed="0" hidden>حذف المساحة القديمة الآن</button>
       </div>
-        <div class="field">
+        <div class="field" id="m-wipe-wrap">
           <p class="lbl">حذف كل البيانات</p>
           <button type="button" class="btn small danger" id="m-wipe">حذف كل بيانات المخزن والبدء من الصفر</button>
           <p class="hint">يمسح كل المرصات والأرشيف وسجل التبخير والإجراءات التصحيحية وقرارات الإفراج وقراءات الحرارة للمخزن المفتوح فقط، وباقي المخازن لا تتأثر، ويرجع البرنامج فاضيًا بآخر تحديثاته. لا يمكن التراجع، وفي وضع المزامنة بيتمسح على كل الأجهزة. صدّر نسخة إكسل قبلها لو محتاج.</p>
@@ -1005,7 +1023,7 @@ details.steps ol > li { min-width: 0; }
   var SETUP_KEY = "wh-standalone-v1";
   var LOCAL_KEY = "warehouse-lots-v2";
   var FB_BASE = "https://www.gstatic.com/firebasejs/10.14.1/";
-  var APP_VERSION = "1.0";
+  var APP_VERSION = "1.1";
   var RULES = [
     "rules_version = '2';",
     "service cloud.firestore {",
@@ -1052,7 +1070,11 @@ details.steps ol > li { min-width: 0; }
       if (!name) return null;
       if (o.mode === "cloud") {
         var cfg = cleanCfg(o.cfg);
-        if (cfg && validKey(o.key)) return { mode: "cloud", name: name, cfg: cfg, key: o.key };
+        if (cfg && validKey(o.key)) {
+          var rs = { mode: "cloud", name: name, cfg: cfg, key: o.key };
+          if (o.view === true) rs.view = true; /* read-only device: can look, can never write */
+          return rs;
+        }
       }
       return { mode: "local", name: name };
     } catch (e) { return null; }
@@ -1078,8 +1100,11 @@ details.steps ol > li { min-width: 0; }
     for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     return new TextDecoder().decode(bytes);
   }
-  function makeShareLink(s) {
-    return location.origin + location.pathname + "#s=" + b64enc(JSON.stringify({ c: s.cfg, k: s.key }));
+  /* edit link: {c, k}. Read-only link: the same plus m:"v" (the app then refuses every write on that device). */
+  function makeShareLink(s, view) {
+    var o = { c: s.cfg, k: s.key };
+    if (view) o.m = "v";
+    return location.origin + location.pathname + "#s=" + b64enc(JSON.stringify(o));
   }
   function parseShare(text) {
     text = String(text || "").trim();
@@ -1087,7 +1112,7 @@ details.steps ol > li { min-width: 0; }
     if (!tok) return null;
     try {
       var o = JSON.parse(b64dec(tok)), cfg = cleanCfg(o && o.c);
-      if (cfg && validKey(o.k)) return { cfg: cfg, key: o.k };
+      if (cfg && validKey(o.k)) return { cfg: cfg, key: o.k, view: o.m === "v" };
     } catch (e) { /* not a share link */ }
     return null;
   }
@@ -1336,7 +1361,7 @@ details.steps ol > li { min-width: 0; }
           x.F.onSnapshot(col(x, "lots"), OPTS, function (snap) {
             var m = new Map();
             snap.docs.forEach(function (d) { m.set(d.id, d.data() || {}); });
-            cb.lots(m);
+            cb.lots(m, !(snap.metadata && snap.metadata.fromCache));
             meta("lots", snap);
           }, fail);
           x.F.onSnapshot(ref(x, "config", "layout"), OPTS, function (snap) {
@@ -1458,6 +1483,13 @@ details.steps ol > li { min-width: 0; }
       saveHub: function (h) {
         return getDb().then(function (x) { return settleWrite(x.F.setDoc(x.F.doc(x.db, "warehouses", baseKey || key, "config", "hub"), h)); });
       },
+      recent: function (n) {
+        return getDb().then(function (x) {
+          return getDocsSmart(x, x.F.query(col(x, "entries"), x.F.orderBy("at", "desc"), x.F.limit(n))).then(function (s) {
+            return s.docs.map(function (d) { var v = d.data() || {}; return { lot: String(v.lot || ""), e: entryFrom(d) }; });
+          });
+        });
+      },
       getAllArchive: function () {
         return getDb().then(function (x) {
           return getDocsSmart(x, col(x, "entries")).then(function (s) {
@@ -1474,6 +1506,25 @@ details.steps ol > li { min-width: 0; }
       }
     };
   }
+  /* Read-only device: only these store methods work. Everything else (every write, now or added later) is refused here,
+     before it can reach Firestore. */
+  var READS = { start: 1, getArchive: 1, getClimate: 1, listFum: 1, listCapa: 1, getConf: 1, getHub: 1, getAllArchive: 1, recent: 1 };
+  function readOnlyStore(st) {
+    var out = {};
+    Object.keys(st).forEach(function (k) {
+      out[k] = READS[k] ? st[k] : function () { return Promise.reject({ code: "read_only", message: "read only" }); };
+    });
+    return out;
+  }
+  /* connection test for a read-only link: a read that only the server can answer (never writes) */
+  function testCloudRead(cfg, key) {
+    return openDb(cfg).then(function (x) {
+      return new Promise(function (resolve, reject) {
+        var t = setTimeout(function () { reject({ code: "timeout" }); }, 12000);
+        x.F.getDocFromServer(x.F.doc(x.db, "warehouses", key, "config", "layout")).then(function () { clearTimeout(t); resolve(); }, function (e) { clearTimeout(t); reject(e); });
+      });
+    });
+  }
   /* connection test: a write that only the server can confirm */
   function testCloud(cfg, key) {
     return openDb(cfg).then(function (x) {
@@ -1483,9 +1534,9 @@ details.steps ol > li { min-width: 0; }
       });
     });
   }
-  function diagnose(e) {
+  function diagnose(e, read) {
     var c = String((e && (e.code || e.name)) || ""), m = String((e && e.message) || "");
-    if (/permission/i.test(c) || /permission/i.test(m)) return "رفض Firebase الكتابة. افتح Firestore ثم تبويب Rules والصق القواعد الموجودة في الخطوات، ثم اضغط Publish.";
+    if (/permission/i.test(c) || /permission/i.test(m)) return read ? "رفض Firebase القراءة. تأكد إن الرابط صحيح وإنه وصلك كاملًا، وإن قواعد Firestore منشورة (Publish)." : "رفض Firebase الكتابة. افتح Firestore ثم تبويب Rules والصق القواعد الموجودة في الخطوات، ثم اضغط Publish.";
     if (c === "not-found" || c === "failed-precondition" || /does not exist/i.test(m)) return "قاعدة بيانات Firestore غير جاهزة. أنشئها من Build ثم Firestore Database ثم Create database، وأعد المحاولة.";
     if (c === "invalid-argument" || /api.?key/i.test(m)) return "إعدادات Firebase غير صحيحة. انسخها من جديد من Project settings.";
     if (c === "timeout" || c === "unavailable" || /offline|network/i.test(m)) return "تعذّر الوصول إلى Firebase. تأكد من الإنترنت ومن إنشاء قاعدة Firestore، ثم أعد المحاولة.";
@@ -1500,6 +1551,15 @@ details.steps ol > li { min-width: 0; }
   var TITLES = { "v-welcome": "مرحبًا بك", "v-main": "المزامنة والنسخ الاحتياطي", "v-connect": "ربط مزامنة بين الأجهزة", "v-join": "الانضمام برابط المشاركة" };
   var ICON_CLOUD = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a4 4 0 010-8 5.5 5.5 0 0110.6 1.2A3.4 3.4 0 0117 18H7z"/></svg>';
   var ICON_PHONE = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="3" width="10" height="18" rx="2.2"/><path d="M10.5 17.5h3"/></svg>';
+
+  var ICON_EYE = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  /* does the link in the address bar need the join screen? A different workspace always does. For the same workspace only a
+     read-only device given the edit link does (an editor is never turned into a viewer by opening a read-only link). */
+  function needsJoin(sh) {
+    if (!sh) return false;
+    if (!setup || setup.mode !== "cloud" || setup.key !== sh.key) return true;
+    return !!setup.view && !sh.view;
+  }
 
   function show(view) {
     VIEWS.forEach(function (v) { $(v).hidden = v !== view; });
@@ -1595,7 +1655,7 @@ details.steps ol > li { min-width: 0; }
   }
   function cleanupOld() {
     var rec = readPending();
-    if (!rec || !setup || setup.mode !== "cloud" || setup.key === rec.k || !setup.cfg || setup.cfg.projectId !== rec.p || Date.now() < rec.at) return;
+    if (!rec || !setup || setup.mode !== "cloud" || setup.view || setup.key === rec.k || !setup.cfg || setup.cfg.projectId !== rec.p || Date.now() < rec.at) return;
     deleteWorkspace(setup.cfg, rec.k, rec.ids, setup.key).then(function () { lsSet("lots-old-delete", ""); toast("تم حذف المساحة القديمة."); }, function () { /* tried again at the next start */ });
   }
   function currentName() { return setup ? setup.name : pendingName; }
@@ -1607,23 +1667,30 @@ details.steps ol > li { min-width: 0; }
   }
   function openMain() {
     if (!setup) return;
-    var cloud = setup.mode === "cloud";
-    $("m-status").textContent = cloud
-      ? "متصل بمخزن سحابي (مشروع " + setup.cfg.projectId + "). ما تسجله يظهر على كل الأجهزة المرتبطة."
-      : "وضع الجهاز الواحد: البيانات محفوظة على هذا الجهاز فقط.";
-    $("m-share").hidden = !cloud;
+    var cloud = setup.mode === "cloud", viewer = cloud && !!setup.view;
+    $("m-status").textContent = viewer
+      ? "متصل بمخزن سحابي بوضع القراءة فقط (مشروع " + setup.cfg.projectId + "). بتتابع الخريطة وآخر التغييرات لحظة بلحظة، ومش هتقدر تعدّل حاجة."
+      : cloud
+        ? "متصل بمخزن سحابي (مشروع " + setup.cfg.projectId + "). ما تسجله يظهر على كل الأجهزة المرتبطة."
+        : "وضع الجهاز الواحد: البيانات محفوظة على هذا الجهاز فقط.";
+    $("m-share").hidden = !cloud || viewer;
+    $("m-vshare").hidden = !cloud || viewer;
     $("m-local").hidden = cloud;
     $("m-dis-wrap").hidden = !cloud;
-    $("m-rot-wrap").hidden = !cloud;
-    var pr = readPending();
+    $("m-rot-wrap").hidden = !cloud || viewer;
+    $("m-name-wrap").hidden = viewer;
+    $("m-import").hidden = viewer;
+    $("m-wipe-wrap").hidden = viewer;
+    var pr = viewer ? null : readPending();
     $("m-pend").hidden = $("m-pend-cancel").hidden = $("m-pend-now").hidden = !(cloud && pr);
     if (cloud && pr) $("m-pend").textContent = pr.at > Date.now() ? "حذف المساحة القديمة مجدول بعد " + Math.ceil((pr.at - Date.now()) / 86400000) + " يوم من الجهاز ده." : "حذف المساحة القديمة هيتنفذ أول ما تفتح البرنامج على الجهاز ده.";
-    if (cloud) $("m-link").value = makeShareLink(setup);
-    if (cloud && Date.now() - parseInt(lsGet("lots-rotated") || "0", 10) < 86400000) msg("تم إنشاء رابط جديد ونسخ كل البيانات. انسخ الرابط الجديد وابعته للفريق اللي فاضل. الرابط القديم لسه شغال وبياناته زي ما هي ومش بيتحدّث.");
+    if (cloud && !viewer) { $("m-link").value = makeShareLink(setup); $("m-vlink").value = makeShareLink(setup, true); }
     $("m-sharebtn").hidden = !navigator.share;
+    $("m-vsharebtn").hidden = !navigator.share;
     $("m-name").value = setup.name;
     $("m-ver").textContent = "الإصدار " + APP_VERSION + " · تطبيق مستقل";
     msg("");
+    if (cloud && !viewer && Date.now() - parseInt(lsGet("lots-rotated") || "0", 10) < 86400000) msg("تم إنشاء روابط جديدة ونسخ كل البيانات. انسخ رابط التعديل الجديد وابعته للفريق اللي فاضل، ورابط القراءة الجديد لمتابعيك. الروابط القديمة لسه شغالة وبياناتها زي ما هي ومش بتتحدّث.");
     backTo = "v-main";
     show("v-main");
   }
@@ -1644,11 +1711,14 @@ details.steps ol > li { min-width: 0; }
   }
   function joinWith(sh, name, errId, btn) {
     if (btn) busy(btn, true, "جارٍ الاتصال…");
-    testCloud(sh.cfg, sh.key).then(function () {
-      finish({ mode: "cloud", name: name, cfg: sh.cfg, key: sh.key }, errId);
+    /* a read-only link is tested with a read; it must never write anything */
+    (sh.view ? testCloudRead(sh.cfg, sh.key) : testCloud(sh.cfg, sh.key)).then(function () {
+      var s = { mode: "cloud", name: name, cfg: sh.cfg, key: sh.key };
+      if (sh.view) s.view = true;
+      finish(s, errId);
     }, function (e) {
       if (btn) busy(btn, false);
-      fail(errId, diagnose(e));
+      fail(errId, diagnose(e, sh.view));
     });
   }
   function copyText(text, input) {
@@ -1691,6 +1761,10 @@ details.steps ol > li { min-width: 0; }
     $("m-sharebtn").addEventListener("click", function () {
       navigator.share({ title: "خريطة المخزن", text: "رابط الانضمام إلى خريطة المخزن", url: $("m-link").value }).catch(function () { /* cancelled */ });
     });
+    $("m-vcopy").addEventListener("click", function () { copyText($("m-vlink").value, $("m-vlink")); });
+    $("m-vsharebtn").addEventListener("click", function () {
+      navigator.share({ title: "خريطة المخزن (قراءة فقط)", text: "رابط متابعة خريطة المخزن (قراءة فقط)", url: $("m-vlink").value }).catch(function () { /* cancelled */ });
+    });
     $("m-connect").addEventListener("click", function () { openConnect("v-main"); });
     $("m-joinbtn").addEventListener("click", function () { openJoin("v-main", ""); });
     $("m-savename").addEventListener("click", function () {
@@ -1698,7 +1772,7 @@ details.steps ol > li { min-width: 0; }
       if (!n) { msg("اكتب اسمك أولًا."); return; }
       if (n === setup.name) { msg("الاسم كما هو."); return; }
       var s = { mode: setup.mode, name: n };
-      if (setup.mode === "cloud") { s.cfg = setup.cfg; s.key = setup.key; }
+      if (setup.mode === "cloud") { s.cfg = setup.cfg; s.key = setup.key; if (setup.view) s.view = true; }
       finish(s, "m-msg");
     });
     $("m-export").addEventListener("click", function () {
@@ -1710,10 +1784,14 @@ details.steps ol > li { min-width: 0; }
         msg(e && e.code === "declined" ? "" : "تعذّر تجهيز النسخة الاحتياطية.");
       });
     });
-    $("m-import").addEventListener("click", function () { $("m-file").value = ""; $("m-file").click(); });
+    $("m-import").addEventListener("click", function () {
+      if (setup && setup.view) { msg("وضع القراءة فقط: الاستيراد غير متاح."); return; }
+      $("m-file").value = ""; $("m-file").click();
+    });
     $("m-file").addEventListener("change", function () {
       var f = this.files && this.files[0];
       if (!f) return;
+      if (setup && setup.view) { msg("وضع القراءة فقط: الاستيراد غير متاح."); return; }
       if (!api) { msg("لم يكتمل تحميل التطبيق بعد. حاول بعد لحظات."); return; }
       var fr = new FileReader();
       fr.onerror = function () { msg("تعذّرت قراءة الملف."); };
@@ -1737,7 +1815,7 @@ details.steps ol > li { min-width: 0; }
 
     $("m-rotate").addEventListener("click", function () {
       var b = this;
-      if (!setup || setup.mode !== "cloud") return;
+      if (!setup || setup.mode !== "cloud" || setup.view) return;
       if (b.getAttribute("data-armed") !== "1") { arm(b, "تأكيد: إنشاء رابط جديد", "تغيير رابط المزامنة"); return; }
       clearTimeout(b._t);
       b.disabled = true;
@@ -1762,7 +1840,7 @@ details.steps ol > li { min-width: 0; }
     $("m-pend-cancel").addEventListener("click", function () { lsSet("lots-old-delete", ""); openMain(); });
     $("m-pend-now").addEventListener("click", function () {
       var b = this, rec = readPending();
-      if (!rec || !setup || setup.mode !== "cloud" || setup.key === rec.k) return;
+      if (!rec || !setup || setup.mode !== "cloud" || setup.view || setup.key === rec.k) return;
       if (b.getAttribute("data-armed") !== "1") { arm(b, "تأكيد الحذف النهائي", "حذف المساحة القديمة الآن"); return; }
       clearTimeout(b._t);
       b.disabled = true;
@@ -1791,17 +1869,18 @@ details.steps ol > li { min-width: 0; }
       joinWith(sh, currentName(), "j-err", $("j-go"));
     });
 
-    var sb = $("btn-sync");
-    sb.innerHTML = setup && setup.mode === "cloud" ? ICON_CLOUD : ICON_PHONE;
-    sb.setAttribute("aria-label", setup && setup.mode === "cloud" ? "المزامنة: متصل بمخزن سحابي" : "المزامنة: وضع الجهاز الواحد");
+    var sb = $("btn-sync"), isCloud = !!(setup && setup.mode === "cloud"), isView = isCloud && !!setup.view;
+    sb.innerHTML = isView ? ICON_EYE : isCloud ? ICON_CLOUD : ICON_PHONE;
+    sb.setAttribute("aria-label", isView ? "المزامنة: وضع القراءة فقط" : isCloud ? "المزامنة: متصل بمخزن سحابي" : "المزامنة: وضع الجهاز الواحد");
     sb.addEventListener("click", function () { if (setup) openMain(); });
+    $("w-viewnote").hidden = !(share && share.view);
 
     if (!setup) openWelcome();
-    else if (share && !(setup.mode === "cloud" && setup.key === share.key)) openJoin("v-main", location.href);
+    else if (share && needsJoin(share)) openJoin("v-main", location.href);
     /* a share link opened while the app is already running only changes the address's #part */
     window.addEventListener("hashchange", function () {
       share = parseShare(location.hash);
-      if (share && setup && !(setup.mode === "cloud" && setup.key === share.key)) openJoin("v-main", location.href);
+      if (share && setup && needsJoin(share)) openJoin("v-main", location.href);
     });
   }
 
@@ -1813,7 +1892,11 @@ details.steps ol > li { min-width: 0; }
     person: setup ? setup.name : "",
     save: function (req) { return saveFile(req.filename, req.data); },
     cleanupOld: cleanupOld,
-    cloudStore: function (sub) { return makeCloudStore(setup.cfg, sub && sub !== "1" ? setup.key + "-" + sub : setup.key, setup.key); },
+    readOnly: !!(setup && setup.mode === "cloud" && setup.view),
+    cloudStore: function (sub) {
+      var st = makeCloudStore(setup.cfg, sub && sub !== "1" ? setup.key + "-" + sub : setup.key, setup.key);
+      return setup.view ? readOnlyStore(st) : st;
+    },
     bind: function (a) { api = a; },
     openSync: function () { openMain(); }
   };
@@ -1914,7 +1997,6 @@ details.steps ol > li { min-width: 0; }
       status: s === "live" || s === "dead" || s === "clean" ? s : "",
       inspected: parseISO(raw.inspected) !== null ? raw.inspected : "",
       notes: typeof raw.notes === "string" ? raw.notes.slice(0, 300) : "",
-      bags: clampInt(raw.bags, 0, 99999, 0),
       example: raw.example === true
     };
   }
@@ -2007,7 +2089,7 @@ details.steps ol > li { min-width: 0; }
   }
   function sameLot(a, b) {
     a = a || {}; b = b || {};
-    return ["label", "produced", "status", "inspected", "notes", "bags"].every(function (k) { return (a[k] || "") === (b[k] || ""); });
+    return ["label", "produced", "status", "inspected", "notes"].every(function (k) { return (a[k] || "") === (b[k] || ""); });
   }
 
   /* archive entries: one per save or clear, kept in archive/<lot key> */
@@ -2021,7 +2103,6 @@ details.steps ol > li { min-width: 0; }
     if (snap.inspected) e.i = snap.inspected;
     if (snap.label) e.l = snap.label;
     if (snap.notes) e.n = snap.notes;
-    if (snap.bags) e.b = snap.bags;
     return e;
   }
   function normalizeEntry(raw) {
@@ -2036,8 +2117,7 @@ details.steps ol > li { min-width: 0; }
       s: s === "live" || s === "dead" || s === "clean" ? s : "",
       i: parseISO(raw.i) !== null ? raw.i : "",
       l: typeof raw.l === "string" ? raw.l.slice(0, 24) : "",
-      n: typeof raw.n === "string" ? raw.n.slice(0, 300) : "",
-      b: clampInt(raw.b, 0, 99999, 0)
+      n: typeof raw.n === "string" ? raw.n.slice(0, 300) : ""
     };
   }
   function byAtDesc(a, b) { return a.at < b.at ? 1 : a.at > b.at ? -1 : 0; }
@@ -2055,7 +2135,6 @@ details.steps ol > li { min-width: 0; }
       if (en.l) bits.push(en.l);
       if (en.p) bits.push("إنتاج " + fmtDate(en.p));
       if (en.i) bits.push("فحص " + fmtDate(en.i));
-      if (en.b) bits.push("أجولة مفحوصة: " + en.b);
       if (en.n) bits.push(en.n);
       var who = en.by && names ? names.get(en.by) : "";
       if (who) bits.push("بواسطة " + who);
@@ -2429,6 +2508,7 @@ details.steps ol > li { min-width: 0; }
   };
   var store = null, userCap = null, downloadsCap = null, editing = null, saving = false;
   var toastTimer = 0, lastSig = "", archTok = 0, exporting = false, excelPromise = null;
+  var FLASH_MS = 12000, flashUntil = {}, flashT = 0, watching = false, chTok = 0, chT = 0;
 
   function openDlg(d) { if (d.showModal) d.showModal(); else d.setAttribute("open", ""); }
   function closeDlg(d) { if (d.close) d.close(); else d.removeAttribute("open"); }
@@ -2453,6 +2533,7 @@ details.steps ol > li { min-width: 0; }
   }
   function writeError(e) {
     var code = e && e.code;
+    if (code === "read_only") return "وضع القراءة فقط: لا يمكن التعديل من هذا الرابط.";
     if (code === "invalid_argument") return "تعذّر الحفظ. قد لا تملك صلاحية التعديل على هذه الخريطة.";
     if (code === "quota_exceeded") return "تم الوصول إلى الحد الأقصى للبيانات المسموح بها.";
     if (code === "revoked") return "انتهت صلاحية الوصول إلى هذه الخريطة.";
@@ -2478,7 +2559,10 @@ details.steps ol > li { min-width: 0; }
     if (state.fatal) return { tone: "warn", text: state.fatal };
     if (state.mode === "local") return { tone: "note", text: "ما تسجله محفوظ على هذا الجهاز فقط ولن يظهر على أجهزة أخرى. اربط المزامنة لمشاركته.", act: "open-sync", actLabel: "ربط المزامنة" };
     if (state.slow) return { tone: "warn", text: "تعذّر الوصول إلى البيانات المشتركة حاليًا. قد تكون الحالة المعروضة غير محدّثة." };
-    if (state.canWrite === false) return { tone: "note", text: "عرض فقط. ليس لديك صلاحية تعديل هذه الخريطة." };
+    if (state.canWrite === false) {
+      if (!state.loading && state.gotData && state.lots.size === 0) return { tone: "note", text: "وضع القراءة فقط. الخريطة فاضية حاليًا. لو متأكد إن فيه بيانات، اطلب من مسؤول المخزن رابط القراءة الحالي." };
+      return { tone: "note", text: "وضع القراءة فقط: الخريطة بتتحدّث تلقائيًا، وأي مرص بيتغيّر بيظهر بإطار ملوّن لحظتها. زر «آخر التغييرات» فوق بيعرض آخر ما اتسجّل. مفيش تعديل من هنا." };
+    }
     if (!state.loading && hasExamples()) return { tone: "note", text: "هذه بيانات تجريبية لتوضيح الشكل. امسحها ثم سجّل المخزن.", act: "clear-examples", actLabel: "مسح البيانات التجريبية" };
     return null;
   }
@@ -2504,7 +2588,7 @@ details.steps ol > li { min-width: 0; }
     body += '<span class="c-state">' + (ICON[st] || "") + '<span class="c-word">' + WORD[st] + "</span></span>";
     if (fu) body += '<span class="c-fum">' + (fu.re ? "أعد الفحص" : "تبخير: " + daysText(fu.left)) + "</span>";
     if (od) body += '<span class="c-old">قديم: ' + daysText(ag) + "</span>";
-    return '<button type="button" class="cell s-' + st + '" data-key="' + key + '"' + (dim ? ' data-dim="1"' : "") + (fu ? ' data-fum="' + (fu.re ? "re" : "fum") + '"' : "") + (od ? ' data-old="1"' : "") + (rl ? ' data-risk="' + rl + '"' : "") + ' aria-label="' + esc(aria) + '">' + body + "</button>";
+    return '<button type="button" class="cell s-' + st + '" data-key="' + key + '"' + (dim ? ' data-dim="1"' : "") + (fu ? ' data-fum="' + (fu.re ? "re" : "fum") + '"' : "") + (od ? ' data-old="1"' : "") + (rl ? ' data-risk="' + rl + '"' : "") + (flashUntil[key] > Date.now() ? ' data-new="1"' : "") + ' aria-label="' + esc(aria) + '">' + body + "</button>";
   }
   function boardHTML() {
     var L = state.layout, out = [];
@@ -2737,10 +2821,44 @@ details.steps ol > li { min-width: 0; }
       }
     };
   }
+  /* read-only device: lots that change while the map is open get a coloured frame for a while, plus a short message */
+  function lotSig(l) { return l ? [l.label, l.produced, l.status, l.inspected, l.notes, l.example ? 1 : 0].join("|") : ""; }
+  function posText(key) {
+    var k = parseKey(key);
+    return k ? partName(k.pid) + " · الصف " + k.r + " · العمود " + k.c : key;
+  }
+  function sweepFlash() {
+    var now = Date.now(), next = 0;
+    Object.keys(flashUntil).forEach(function (k) {
+      if (flashUntil[k] <= now) delete flashUntil[k]; else if (!next || flashUntil[k] < next) next = flashUntil[k];
+    });
+    [].forEach.call(elBoard.querySelectorAll(".cell[data-new]"), function (b) { if (!flashUntil[b.getAttribute("data-key")]) b.removeAttribute("data-new"); });
+    clearTimeout(flashT);
+    if (next) flashT = setTimeout(sweepFlash, Math.max(next - now, 0) + 60);
+  }
+  function noteChanges(oldM, newM) {
+    var changed = [];
+    newM.forEach(function (l, k) { var o = oldM.get(k); if (!o || lotSig(o) !== lotSig(l)) changed.push(k); });
+    oldM.forEach(function (l, k) { if (!newM.has(k)) changed.push(k); });
+    if (!changed.length) return;
+    var until = Date.now() + FLASH_MS;
+    changed.forEach(function (k) { flashUntil[k] = until; });
+    clearTimeout(flashT);
+    flashT = setTimeout(sweepFlash, FLASH_MS + 60);
+    if (changed.length === 1) {
+      var one = newM.get(changed[0]) || oldM.get(changed[0]);
+      toast("تحديث جديد: " + posText(changed[0]) + (one && one.label ? " (" + one.label + ")" : ""), 5000);
+    } else {
+      toast("تحديثات جديدة على " + lotsText(changed.length), 5000);
+    }
+    if ($("dlg-changes").open) { clearTimeout(chT); chT = setTimeout(loadChanges, 1500); }
+  }
   var callbacks = {
-    lots: function (map) {
+    lots: function (map, fromServer) {
       var m = new Map();
       map.forEach(function (v, k) { m.set(k, normalizeLot(v)); });
+      /* the first answer confirmed by the server is the starting picture; only later differences are "changes" */
+      if (state.canWrite === false && fromServer) { if (watching) noteChanges(state.lots, m); watching = true; }
       state.lots = m; state.gotData = true; render();
     },
     layout: function (raw) { state.layout = normalizeLayout(raw); if (state.layout.fifo) fifoDays = state.layout.fifo; if (state.layout.insp) inspDays = state.layout.insp; state.gotData = true; render(); },
@@ -2776,7 +2894,6 @@ details.steps ol > li { min-width: 0; }
     if (en.l) bits.push("<span>المرص: " + esc(en.l) + "</span>");
     if (en.p) bits.push('<span>إنتاج <span class="num">' + fmtDate(en.p) + "</span></span>");
     if (en.i) bits.push('<span>فحص <span class="num">' + fmtDate(en.i) + "</span></span>");
-    if (en.b) bits.push('<span>أجولة مفحوصة <span class="num">' + en.b + "</span></span>");
     var who = en.by ? (names.get(en.by) || "مستخدم") : "";
     var clear = en.t === "clear";
     return '<li class="log-item"><div class="log-top"><span class="num">' + fmtDateTime(en.at) + '</span><span class="tag' + (clear ? " clear" : "") + '">' + (clear ? "تفريغ الخلية" : "حفظ") + "</span></div>" +
@@ -2825,7 +2942,6 @@ details.steps ol > li { min-width: 0; }
     $("f-inspected").max = today;
     $("f-produced").value = l ? l.produced : "";
     $("f-inspected").value = l ? l.inspected : "";
-    $("f-bags").value = l && l.bags ? l.bags : "";
     $("f-label").value = l ? l.label : "";
     $("f-notes").value = l ? l.notes : "";
     setStatus(l ? l.status : "");
@@ -2852,7 +2968,7 @@ details.steps ol > li { min-width: 0; }
   });
   $("lot-form").addEventListener("submit", function (e) {
     e.preventDefault();
-    if (!editing || saving) return;
+    if (!editing || saving || state.canWrite === false) return;
     var key = editing.key;
     if (editing.pending) {
       var pend = editing.pending;
@@ -2869,14 +2985,13 @@ details.steps ol > li { min-width: 0; }
       produced: $("f-produced").value,
       status: checkedStatus(),
       inspected: $("f-inspected").value,
-      notes: $("f-notes").value.trim(),
-      bags: $("f-bags").value
+      notes: $("f-notes").value.trim()
     };
     var err = validateLot(d);
     if (err) { showErr($("lot-err"), err); return; }
     if (d.status && !d.inspected) d.inspected = todayISO();
     var doc = {};
-    ["label", "produced", "status", "inspected", "notes", "bags"].forEach(function (f) { if (d[f]) doc[f] = d[f]; });
+    ["label", "produced", "status", "inspected", "notes"].forEach(function (f) { if (d[f]) doc[f] = d[f]; });
     var nd = normalizeLot(doc), prev = state.lots.get(key) || null;
     if (prev && sameLot(prev, nd)) { closeDlg(dlgLot); toast("لا توجد تغييرات"); return; }
     var entry = makeEntry("save", nd, state.myId);
@@ -3398,11 +3513,11 @@ details.steps ol > li { min-width: 0; }
   function roundSet(status) {
     var it = rd.list[rd.i];
     if (!it || rd.busy || state.canWrite === false) return;
-    var prev = state.lots.get(it.key) || {}, src = { label: prev.label || "", produced: prev.produced || "", status: status, inspected: todayISO(), notes: prev.notes || "", bags: prev.bags || 0 };
+    var prev = state.lots.get(it.key) || {}, src = { label: prev.label || "", produced: prev.produced || "", status: status, inspected: todayISO(), notes: prev.notes || "" };
     var err = validateLot(src);
     if (err) { toast(err); return; }
     var doc = {};
-    ["label", "produced", "status", "inspected", "notes", "bags"].forEach(function (f) { if (src[f]) doc[f] = src[f]; });
+    ["label", "produced", "status", "inspected", "notes"].forEach(function (f) { if (src[f]) doc[f] = src[f]; });
     var nd = normalizeLot(doc);
     rd.busy = true;
     fumGuard(it.key, prev, nd).then(function (m) { if (m) throw { fumMsg: m }; return store.saveLot(it.key, doc); }).then(function () { return store.appendArchive(it.key, makeEntry("save", nd, state.myId)); }).then(function () {
@@ -3661,7 +3776,7 @@ details.steps ol > li { min-width: 0; }
   $("fifo-close").addEventListener("click", function () { closeDlg($("dlg-fifo")); });
 
   /* ---------- monthly infestation report ---------- */
-  var repArchive = null, repData = null, repBusy = false, repMode = "month";
+  var repArchive = null, repData = null, repBusy = false;
   function partName(pid) {
     var ps = state.layout.parts;
     for (var i = 0; i < ps.length; i++) if (String(ps[i].id) === String(pid)) return partTitle(i);
@@ -3669,38 +3784,6 @@ details.steps ol > li { min-width: 0; }
   }
   function pctText(x, t) { return t ? (Math.round(x * 1000 / t) / 10) + "%" : "—"; }
   /* one result per cell per inspection date (the latest save wins); only saves with a status count */
-  /* the work week here runs Saturday through Friday; given any date, find that week's Saturday and Friday */
-  function satFriRange(iso) {
-    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "");
-    if (!m) return null;
-    var d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])), back = (d.getUTCDay() + 1) % 7;
-    var start = new Date(d); start.setUTCDate(d.getUTCDate() - back);
-    var end = new Date(start); end.setUTCDate(start.getUTCDate() + 6);
-    var toISO = function (d) { return d.getUTCFullYear() + "-" + pad2(d.getUTCMonth() + 1) + "-" + pad2(d.getUTCDate()); };
-    return { start: toISO(start), end: toISO(end) };
-  }
-  /* same aggregation as monthReport, scoped to an inclusive date range instead of a calendar month */
-  function weekReport(archive, startISO, endISO) {
-    var best = new Map();
-    archive.forEach(function (list, key) {
-      (list || []).map(normalizeEntry).forEach(function (en) {
-        if (en.t !== "save" || !en.s || !en.i || en.i < startISO || en.i > endISO) return;
-        var id = key + "|" + en.i, old = best.get(id);
-        if (!old || en.at > old.en.at) best.set(id, { k: key, en: en });
-      });
-    });
-    var r = { start: startISO, end: endISO, total: 0, live: 0, dead: 0, clean: 0, parts: {}, lives: [], items: [] };
-    best.forEach(function (it) {
-      var k = parseKey(it.k), pid = k ? k.pid : "?", pr = r.parts[pid] || (r.parts[pid] = { total: 0, live: 0, dead: 0, clean: 0 });
-      r.total++; r[it.en.s]++; pr.total++; pr[it.en.s]++;
-      r.items.push(it);
-      if (it.en.s === "live") r.lives.push(it);
-    });
-    var byDate = function (a, b) { return a.en.i < b.en.i ? -1 : a.en.i > b.en.i ? 1 : 0; };
-    r.items.sort(byDate);
-    r.lives.sort(byDate);
-    return r;
-  }
   function monthReport(archive, ym) {
     var best = new Map();
     archive.forEach(function (list, key) {
@@ -3724,7 +3807,6 @@ details.steps ol > li { min-width: 0; }
   }
   function paintReport() {
     if (!repArchive) return;
-    if (repMode === "week") { paintWeekReport(); return; }
     var ym = $("rep-month").value, box = $("rep-body"), xl = $("rep-xl");
     if (!/^\d{4}-\d{2}$/.test(ym)) { repData = null; xl.disabled = true; box.innerHTML = '<p class="fine">اختر الشهر.</p>'; return; }
     var r = monthReport(repArchive, ym);
@@ -3737,36 +3819,6 @@ details.steps ol > li { min-width: 0; }
     h += '<p class="rep-rate">نسبة الإصابة (حي + ميت): <b>' + pctText(r.live + r.dead, r.total) + "</b><br>نسبة النشاط الحي: <b>" + pctText(r.live, r.total) + "</b></p>";
     h += '<h3 class="rep-h">اتجاه آخر 6 شهور</h3>' + trendSVG(repArchive, ym) + '<p class="fine">برتقالي: نسبة الإصابة (حي + ميت) · أحمر: النشاط الحي</p>';
     h += hotHTML(repArchive, false);
-    h += '<div class="rep-scroll"><table class="rep-tbl"><thead><tr><th>الجزء</th><th>فحوصات</th><th>حي</th><th>ميت</th><th>سليم</th><th>إصابة</th></tr></thead><tbody>';
-    h += Object.keys(r.parts).map(function (pid) {
-      var p = r.parts[pid];
-      return "<tr><td>" + esc(partName(pid)) + "</td><td>" + p.total + "</td><td>" + p.live + "</td><td>" + p.dead + "</td><td>" + p.clean + "</td><td>" + pctText(p.live + p.dead, p.total) + "</td></tr>";
-    }).join("") + "</tbody></table></div>";
-    if (r.lives.length) {
-      h += '<h3 class="rep-h">مرصات بنشاط حي (' + r.lives.length + ")</h3>";
-      h += '<ul class="rep-list">' + r.lives.slice(0, 30).map(function (it) {
-        var k = parseKey(it.k);
-        return "<li><b>" + esc(it.en.l || "بدون اسم") + "</b> · " + esc(partName(k ? k.pid : "")) + (k ? " · صف " + k.r + " · عمود " + k.c : "") + " · فحص " + fmtDate(it.en.i) + (it.en.n ? "<br><span>" + esc(it.en.n) + "</span>" : "") + "</li>";
-      }).join("") + "</ul>";
-      if (r.lives.length > 30) h += '<p class="fine">والباقي في ملف الإكسل.</p>';
-    }
-    h += expSectionHTML(false);
-    box.innerHTML = h;
-  }
-  function paintWeekReport() {
-    var wk = $("rep-week").value, box = $("rep-body"), xl = $("rep-xl"), rng = satFriRange(wk);
-    if (!rng) { repData = null; xl.disabled = true; box.innerHTML = '<p class="fine">اختر الأسبوع.</p>'; return; }
-    var r = weekReport(repArchive, rng.start, rng.end);
-    r.wk = wk;
-    repData = r;
-    xl.disabled = !r.total;
-    if (!r.total) { box.innerHTML = '<p class="fine">لا توجد فحوصات مسجّلة في هذا الأسبوع (' + fmtDate(rng.start) + " إلى " + fmtDate(rng.end) + ").</p>"; return; }
-    var h = '<p class="fine">من ' + fmtDate(rng.start) + " إلى " + fmtDate(rng.end) + "</p>";
-    h += '<div class="rep-grid">' + [["الفحوصات", r.total, ""], ["سليم", r.clean, "clean"], ["نشاط ميت", r.dead, "dead"], ["نشاط حي", r.live, "live"]].map(function (c) {
-      return '<div class="rep-box" data-k="' + c[2] + '"><b>' + c[1] + "</b><span>" + c[0] + "</span></div>";
-    }).join("") + "</div>";
-    h += '<p class="rep-rate">نسبة الإصابة (حي + ميت): <b>' + pctText(r.live + r.dead, r.total) + "</b><br>نسبة النشاط الحي: <b>" + pctText(r.live, r.total) + "</b></p>";
-    h += mapHTML(false);
     h += '<div class="rep-scroll"><table class="rep-tbl"><thead><tr><th>الجزء</th><th>فحوصات</th><th>حي</th><th>ميت</th><th>سليم</th><th>إصابة</th></tr></thead><tbody>';
     h += Object.keys(r.parts).map(function (pid) {
       var p = r.parts[pid];
@@ -3825,13 +3877,13 @@ details.steps ol > li { min-width: 0; }
         ws.getRow(nr + 1).height = Math.max(30, 15 * (ntx.split("\n").length + Math.floor(ntx.length / 70)));
       }
       var w2 = wb.addWorksheet("فحوصات الشهر", { views: [{ rightToLeft: true, state: "frozen", ySplit: 1 }] });
-      var heads = [["تاريخ الفحص", 15], ["الجزء", 14], ["الصف", 8], ["العمود", 8], ["رقم / اسم المرص", 18], ["تاريخ الإنتاج", 15], ["الحالة", 14], ["الأجولة المفحوصة", 14], ["ملاحظات", 40], ["بواسطة", 16]];
+      var heads = [["تاريخ الفحص", 15], ["الجزء", 14], ["الصف", 8], ["العمود", 8], ["رقم / اسم المرص", 18], ["تاريخ الإنتاج", 15], ["الحالة", 14], ["ملاحظات", 40], ["بواسطة", 16]];
       heads.forEach(function (h, i) { w2.getColumn(i + 1).width = h[1]; xlHead(w2.getCell(1, i + 1), h[0]); });
       w2.getRow(1).height = 30;
       r.items.forEach(function (it, ri) {
         var en = it.en, k = parseKey(it.k), n = ri + 2;
-        var vals = [xlDate(en.i), partName(k ? k.pid : ""), k ? k.r : "", k ? k.c : "", en.l, xlDate(en.p), WORD[en.s], en.b || "", en.n, en.by ? (names.get(en.by) || "مستخدم") : ""];
-        vals.forEach(function (v, i) { var c = w2.getCell(n, i + 1); c.value = v === "" ? null : v; xlBody(c, i === 8, i === 8); });
+        var vals = [xlDate(en.i), partName(k ? k.pid : ""), k ? k.r : "", k ? k.c : "", en.l, xlDate(en.p), WORD[en.s], en.n, en.by ? (names.get(en.by) || "مستخدم") : ""];
+        vals.forEach(function (v, i) { var c = w2.getCell(n, i + 1); c.value = v === "" ? null : v; xlBody(c, i === 7, i === 7); });
         w2.getCell(n, 1).numFmt = "dd/mm/yyyy";
         w2.getCell(n, 6).numFmt = "dd/mm/yyyy";
         var sc = w2.getCell(n, 7);
@@ -3856,87 +3908,6 @@ details.steps ol > li { min-width: 0; }
       return wb.xlsx.writeBuffer();
     }).then(function (buf) {
       return downloadsCap.save({ filename: "monthly-report-" + (whActive === "1" ? "" : whActive + "-") + r.ym.slice(5) + "-" + r.ym.slice(0, 4) + ".xlsx", data: new Blob([buf], { type: XLSX_MIME }) });
-    }).then(function () {
-      toast("تم حفظ ملف الإكسل");
-    }, function (ex) {
-      if (ex && ex.code === "declined") return;
-      toast(ex && ex.message === "exceljs_load" ? "تعذّر تحميل مكتبة الإكسل. تحقق من الاتصال وحاول مرة أخرى." : "تعذّر تجهيز الملف. حاول مرة أخرى.");
-    }).then(function () { repBusy = false; btn.disabled = !repData || !repData.total; });
-  }
-  function exportWeekReport() {
-    if (!repData || !repData.total || repBusy || !downloadsCap) return;
-    var r = repData, btn = $("rep-xl"), X = null;
-    repBusy = true;
-    btn.disabled = true;
-    loadExcelJS().then(function (x) {
-      X = x;
-      return resolveNames(r.items.map(function (it) { return it.en.by; }));
-    }).then(function (names) {
-      var wb = new X.Workbook();
-      wb.creator = "نظام الجودة";
-      wb.created = new Date();
-      var put = function (sh, row, vals, head) {
-        vals.forEach(function (v, i) { var c = sh.getCell(row, i + 1); if (head) xlHead(c, v); else { c.value = v; xlBody(c, false, false); } });
-      };
-      var ws = wb.addWorksheet("ملخص الأسبوع", { views: [{ rightToLeft: true }] });
-      [26, 14, 10, 10, 10, 16].forEach(function (w, i) { ws.getColumn(i + 1).width = w; });
-      put(ws, 1, ["تقرير الفحص الأسبوعي", fmtDate(r.start) + " إلى " + fmtDate(r.end)], true);
-      put(ws, 2, ["عدد الفحوصات", r.total]);
-      put(ws, 3, ["سليم", r.clean]);
-      put(ws, 4, ["نشاط ميت", r.dead]);
-      put(ws, 5, ["نشاط حي", r.live]);
-      put(ws, 6, ["نسبة الإصابة (حي + ميت)", (r.live + r.dead) / r.total]);
-      put(ws, 7, ["نسبة النشاط الحي", r.live / r.total]);
-      ws.getCell(6, 2).numFmt = "0.0%";
-      ws.getCell(7, 2).numFmt = "0.0%";
-      put(ws, 9, ["الجزء", "الفحوصات", "حي", "ميت", "سليم", "نسبة الإصابة"], true);
-      Object.keys(r.parts).forEach(function (pid, i) {
-        var p = r.parts[pid];
-        put(ws, 10 + i, [partName(pid), p.total, p.live, p.dead, p.clean, (p.live + p.dead) / p.total]);
-        ws.getCell(10 + i, 6).numFmt = "0.0%";
-      });
-      var ntx = ($("rep-notes").value || "").trim();
-      if (ntx) {
-        var nr = 11 + Object.keys(r.parts).length, nc = ws.getCell(nr + 1, 1);
-        put(ws, nr, ["ملاحظات وإجراءات تصحيحية"], true);
-        nc.value = ntx;
-        xlBody(nc, true, true);
-        ws.mergeCells(nr + 1, 1, nr + 1, 6);
-        ws.getRow(nr + 1).height = Math.max(30, 15 * (ntx.split("\n").length + Math.floor(ntx.length / 70)));
-      }
-      buildMapSheet(wb);
-      var w2 = wb.addWorksheet("فحوصات الأسبوع", { views: [{ rightToLeft: true, state: "frozen", ySplit: 1 }] });
-      var heads = [["تاريخ الفحص", 15], ["الجزء", 14], ["الصف", 8], ["العمود", 8], ["رقم / اسم المرص", 18], ["تاريخ الإنتاج", 15], ["الحالة", 14], ["الأجولة المفحوصة", 14], ["ملاحظات", 40], ["بواسطة", 16]];
-      heads.forEach(function (h, i) { w2.getColumn(i + 1).width = h[1]; xlHead(w2.getCell(1, i + 1), h[0]); });
-      w2.getRow(1).height = 30;
-      r.items.forEach(function (it, ri) {
-        var en = it.en, k = parseKey(it.k), n = ri + 2;
-        var vals = [xlDate(en.i), partName(k ? k.pid : ""), k ? k.r : "", k ? k.c : "", en.l, xlDate(en.p), WORD[en.s], en.b || "", en.n, en.by ? (names.get(en.by) || "مستخدم") : ""];
-        vals.forEach(function (v, i) { var c = w2.getCell(n, i + 1); c.value = v === "" ? null : v; xlBody(c, i === 8, i === 8); });
-        w2.getCell(n, 1).numFmt = "dd/mm/yyyy";
-        w2.getCell(n, 6).numFmt = "dd/mm/yyyy";
-        var sc = w2.getCell(n, 7);
-        sc.fill = xlSolid(XL[en.s].fill);
-        sc.font = { name: XL_FONT, size: 11, bold: true, color: { argb: XL[en.s].font } };
-      });
-      w2.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: heads.length } };
-      var xrows = expiryRows(state.lots, state.layout, todayISO());
-      if (xrows.length) {
-        var w3 = wb.addWorksheet("الصلاحية الحالية", { views: [{ rightToLeft: true, state: "frozen", ySplit: 1 }] });
-        var h3 = [["الجزء", 14], ["الصف", 8], ["العمود", 8], ["رقم / اسم المرص", 18], ["تاريخ الإنتاج", 15], ["تاريخ الانتهاء", 15], ["المتبقي (يوم)", 15], ["الحالة", 16]];
-        h3.forEach(function (hd, i) { w3.getColumn(i + 1).width = hd[1]; xlHead(w3.getCell(1, i + 1), hd[0]); });
-        w3.getRow(1).height = 30;
-        xrows.forEach(function (x, i) {
-          var n3 = i + 2, v3 = [partName(x.k.pid), x.k.r, x.k.c, x.l.label || "", xlDate(x.l.produced), xlDate(x.ex.x), x.ex.left, x.ex.st === "x" ? "منتهي" : x.ex.st === "s" ? "قرب الانتهاء" : "ساري"];
-          v3.forEach(function (v, j) { var c3 = w3.getCell(n3, j + 1); c3.value = v === "" ? null : v; xlBody(c3, false, false); });
-          w3.getCell(n3, 5).numFmt = "dd/mm/yyyy";
-          w3.getCell(n3, 6).numFmt = "dd/mm/yyyy";
-        });
-        w3.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: h3.length } };
-      }
-      return wb.xlsx.writeBuffer();
-    }).then(function (buf) {
-      return downloadsCap.save({ filename: "weekly-report-" + (whActive === "1" ? "" : whActive + "-") + r.start + "_" + r.end + ".xlsx", data: new Blob([buf], { type: XLSX_MIME }) });
     }).then(function () {
       toast("تم حفظ ملف الإكسل");
     }, function (ex) {
@@ -3971,61 +3942,6 @@ details.steps ol > li { min-width: 0; }
     var top = function (o, label) { return Object.keys(o).sort(function (a, b) { return o[b] - o[a]; }).slice(0, 3).map(function (k) { return label(k) + " (" + o[k] + ")"; }).join("، "); };
     var note = "إجمالي الاكتشافات: <b>" + tot + "</b><br>أكثر الصفوف تكرارًا: " + top(rowT, function (k) { var a = k.split("|"); return esc(partName(a[0])) + " صف " + a[1]; }) + "<br>أكثر الأعمدة تكرارًا: " + top(colT, function (k) { return "عمود " + k; }) + "<br>الأصفر: اكتشاف واحد · البرتقالي: اثنان · الأحمر: ثلاثة أو أكثر";
     return h + '<svg class="hot" viewBox="0 0 ' + W + " " + y + '" width="' + W + '" role="img" aria-label="خريطة بؤر النشاط الحي">' + g + "</svg><p" + cls + ">" + note + "</p>";
-  }
-  /* current shape of the warehouse map, each cell colored by its live status now — for the weekly report */
-  function mapHTML(print) {
-    var L = state.layout, cs = Math.max(6, Math.min(14, Math.floor(300 / L.cols))), W = L.cols * (cs + 1), y = 0, g = "";
-    var FILL = { clean: "#1a5a2f", dead: "#6f4300", live: "#92170e", unchecked: "#566573" };
-    L.parts.forEach(function (p) {
-      for (var r = 1; r <= p.rows; r++, y += cs + 1) {
-        for (var c = 1; c <= L.cols; c++) {
-          var st = lotState(state.lots.get(lotKey(p.id, r, c))), x = W - c * (cs + 1);
-          var fillAttr = st === "empty" ? ' fill="currentColor" fill-opacity=".12"' : ' fill="' + FILL[st] + '"';
-          g += '<rect x="' + x + '" y="' + y + '" width="' + cs + '" height="' + cs + '" rx="2"' + fillAttr + "><title>" + esc(partName(p.id)) + " · صف " + r + " · عمود " + c + " · " + WORD[st] + "</title></rect>";
-        }
-      }
-      y += 9;
-    });
-    var h = (print ? "<h2>" : '<h3 class="rep-h">') + "شكل خريطة المخزن (نهاية الأسبوع)" + (print ? "</h2>" : "</h3>");
-    var note = "أحمر: نشاط حي · كهرماني: نشاط ميت · أخضر: سليم · رمادي: لم يُفحص بعد";
-    return h + '<svg class="hot" viewBox="0 0 ' + W + " " + y + '" width="' + W + '" role="img" aria-label="خريطة المخزن">' + g + "</svg><p" + (print ? "" : ' class="fine"') + ">" + note + "</p>";
-  }
-  /* same map, as a native colored grid on its own Excel sheet (for the weekly report workbook) */
-  function buildMapSheet(wb) {
-    var L = state.layout, FILL = { clean: XL.clean.font, dead: XL.dead.font, live: XL.live.font, unchecked: XL_MUTED, empty: "FFF3F5F7" };
-    var ws = wb.addWorksheet("شكل خريطة المخزن", { views: [{ rightToLeft: true, showGridLines: false }] });
-    var c;
-    for (c = 1; c <= L.cols; c++) ws.getColumn(c).width = 2.6;
-    ws.getColumn(L.cols + 2).width = 3;
-    ws.getColumn(L.cols + 3).width = 14;
-    [["نشاط حي", "live"], ["نشاط ميت", "dead"], ["سليم", "clean"], ["لم يُفحص", "unchecked"]].forEach(function (it, i) {
-      var sw = ws.getCell(i + 1, L.cols + 2), lb = ws.getCell(i + 1, L.cols + 3);
-      sw.fill = xlSolid(FILL[it[1]]);
-      sw.border = xlBox("FFCFD6DC");
-      lb.value = it[0];
-      lb.font = { name: XL_FONT, size: 10, color: { argb: XL_INK } };
-      lb.alignment = { horizontal: "right", vertical: "middle" };
-    });
-    var row = 1;
-    L.parts.forEach(function (p, pi) {
-      var title = ws.getCell(row, 1);
-      title.value = partTitle(pi);
-      title.font = { name: XL_FONT, size: 11, bold: true, color: { argb: XL_INK } };
-      ws.mergeCells(row, 1, row, Math.max(1, L.cols));
-      row++;
-      for (var r = 1; r <= p.rows; r++) {
-        ws.getRow(row).height = 14;
-        for (c = 1; c <= L.cols; c++) {
-          var lot = state.lots.get(lotKey(p.id, r, c)), st = lotState(lot), cell = ws.getCell(row, c);
-          cell.fill = xlSolid(FILL[st]);
-          cell.border = xlBox("FFCFD6DC");
-          if (st !== "empty") cell.note = (lot && lot.label ? lot.label + " · " : "") + "صف " + r + " · عمود " + c + " · " + WORD[st];
-        }
-        row++;
-      }
-      row++;
-    });
-    return ws;
   }
   /* trend of the infestation rate over the last 6 months (inline SVG, oldest month on the right) */
   function trendSVG(archive, ym) {
@@ -4311,7 +4227,7 @@ details.steps ol > li { min-width: 0; }
       return m ? m[3] + "-" + m[2] + "-" + m[1] : /^\d{4}-\d{2}-\d{2}$/.test(txt || "") ? txt : "";
     }
     $("cal-m").innerHTML = CAL_MONTHS.map(function (m, i) { return '<option value="' + i + '">' + m + "</option>"; }).join("");
-    ["f-produced", "f-inspected", "cf-dd", "cf-due", "fm-d", "cl-date", "rep-week"].forEach(function (id) {
+    ["f-produced", "f-inspected", "cf-dd", "cf-due", "fm-d", "cl-date"].forEach(function (id) {
       var el = $(id);
       if (!el) return;
       var cur = desc.get.call(el);
@@ -4340,7 +4256,7 @@ details.steps ol > li { min-width: 0; }
     $("cal-close").addEventListener("click", function () { closeDlg($("dlg-cal")); });
     $("dlg-cal").addEventListener("click", function (e) { if (e.target === $("dlg-cal")) closeDlg($("dlg-cal")); });
   })();
-  function repNotesKey() { return "lots-rep-notes-" + whActive + "-" + (repMode === "week" ? "w" + $("rep-week").value : $("rep-month").value); }
+  function repNotesKey() { return "lots-rep-notes-" + whActive + "-" + $("rep-month").value; }
   function loadRepNotes() {
     var v = "";
     try { v = localStorage.getItem(repNotesKey()) || ""; } catch (e) { /* none */ }
@@ -4381,51 +4297,10 @@ details.steps ol > li { min-width: 0; }
     $("print-area").innerHTML = h;
     window.print();
   }
-  function printWeekReport() {
-    if (!repData || !repData.total) { toast("لا توجد فحوصات لهذا الأسبوع"); return; }
-    var r = repData, wn = whNameOf(whActive) || state.layout.name || "المخزن", logo = document.querySelector(".brand img");
-    var th = function (cells) { return "<tr>" + cells.map(function (c) { return "<th>" + c + "</th>"; }).join("") + "</tr>"; };
-    var td = function (cells) { return "<tr>" + cells.map(function (c) { return "<td>" + c + "</td>"; }).join("") + "</tr>"; };
-    var h = '<div class="pr-head">' + (logo ? '<img src="' + logo.src + '" alt="">' : "") + "<div><h1>تقرير الفحص الأسبوعي لنشاط الحشرات</h1><p>المخزن: " + esc(wn) + " · الأسبوع: " + fmtDate(r.start) + " إلى " + fmtDate(r.end) + " · تاريخ الإصدار: " + fmtDate(todayISO()) + "</p></div></div>";
-    h += '<h2>ملخص الأسبوع</h2><table class="pr-t">' + th(["عدد الفحوصات", "سليم", "نشاط ميت", "نشاط حي", "نسبة الإصابة (حي + ميت)", "نسبة النشاط الحي"]) + td([r.total, r.clean, r.dead, r.live, pctText(r.live + r.dead, r.total), pctText(r.live, r.total)]) + "</table>";
-    h += mapHTML(true);
-    h += '<h2>حسب الجزء</h2><table class="pr-t">' + th(["الجزء", "الفحوصات", "حي", "ميت", "سليم", "نسبة الإصابة"]) + Object.keys(r.parts).map(function (pid) {
-      var p = r.parts[pid];
-      return td([esc(partName(pid)), p.total, p.live, p.dead, p.clean, pctText(p.live + p.dead, p.total)]);
-    }).join("") + "</table>";
-    h += "<h2>مرصات بنشاط حي (" + r.lives.length + ")</h2>";
-    if (r.lives.length) {
-      h += '<table class="pr-t">' + th(["#", "المرص", "الجزء", "الصف", "العمود", "تاريخ الفحص", "ملاحظات"]) + r.lives.slice(0, 200).map(function (it, i) {
-        var k = parseKey(it.k);
-        return td([i + 1, esc(it.en.l || "بدون اسم"), esc(partName(k ? k.pid : "")), k ? k.r : "", k ? k.c : "", fmtDate(it.en.i), esc(it.en.n)]);
-      }).join("") + "</table>";
-    } else h += "<p>لا توجد مرصات بنشاط حي في هذا الأسبوع.</p>";
-    h += expSectionHTML(true);
-    var nt = ($("rep-notes").value || "").trim();
-    h += "<h2>ملاحظات وإجراءات تصحيحية</h2>" + (nt ? '<p class="pr-notes">' + esc(nt).replace(/\n/g, "<br>") + "</p>" : '<div class="pr-lines"><div></div><div></div><div></div><div></div></div>');
-    h += signHTML();
-    h += '<p class="pr-foot">أُعدّ من نظام فحص المخزون · ' + fmtDate(todayISO()) + "</p>";
-    $("print-area").innerHTML = h;
-    window.print();
-  }
-  $("rep-print").addEventListener("click", function () { if (repMode === "week") printWeekReport(); else printReport(); });
-  $("rep-mode").addEventListener("click", function (e) {
-    var b = e.target.closest("button[data-mode]");
-    if (!b || b.getAttribute("aria-pressed") === "true") return;
-    repMode = b.getAttribute("data-mode");
-    $("rep-mode").querySelectorAll("button").forEach(function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
-    $("rep-month-field").hidden = repMode !== "month";
-    $("rep-week-field").hidden = repMode !== "week";
-    $("rep-title").textContent = repMode === "week" ? "التقرير الأسبوعي" : "التقرير الشهري";
-    $("rep-audit").hidden = repMode === "week";
-    if (repMode === "week" && !$("rep-week").value) $("rep-week").value = todayISO();
-    loadRepNotes();
-    paintReport();
-  });
+  $("rep-print").addEventListener("click", printReport);
   $("btn-report").addEventListener("click", function () {
     if (state.loading || !store) { toast("انتظر تحميل البيانات"); return; }
     if (!$("rep-month").value) $("rep-month").value = todayISO().slice(0, 7);
-    if (!$("rep-week").value) $("rep-week").value = todayISO();
     loadRepNotes();
     fillSign($("sg-rep"));
     repArchive = null;
@@ -4437,8 +4312,7 @@ details.steps ol > li { min-width: 0; }
     });
   });
   $("rep-month").addEventListener("input", function () { loadRepNotes(); paintReport(); });
-  $("rep-week").addEventListener("input", function () { loadRepNotes(); paintReport(); });
-  $("rep-xl").addEventListener("click", function () { if (repMode === "week") exportWeekReport(); else exportMonthReport(); });
+  $("rep-xl").addEventListener("click", exportMonthReport);
   $("rep-close").addEventListener("click", function () { closeDlg($("dlg-rep")); });
 
   /* ---------- fumigation notice, cell archive export, archive clearing ---------- */
@@ -4475,21 +4349,21 @@ details.steps ol > li { min-width: 0; }
         wb.creator = "نظام الجودة";
         wb.created = new Date();
         var ws = wb.addWorksheet("أرشيف الخلية", { views: [{ rightToLeft: true, state: "frozen", ySplit: 1 }] });
-        var heads = [["التاريخ والوقت", 20], ["الحدث", 14], ["رقم / اسم المرص", 18], ["تاريخ الإنتاج", 15], ["الحالة", 14], ["تاريخ الفحص", 15], ["الأجولة المفحوصة", 14], ["ملاحظات", 40], ["بواسطة", 16], ["تاريخ الانتهاء", 15]];
+        var heads = [["التاريخ والوقت", 20], ["الحدث", 14], ["رقم / اسم المرص", 18], ["تاريخ الإنتاج", 15], ["الحالة", 14], ["تاريخ الفحص", 15], ["ملاحظات", 40], ["بواسطة", 16], ["تاريخ الانتهاء", 15]];
         heads.forEach(function (h, i) { ws.getColumn(i + 1).width = h[1]; xlHead(ws.getCell(1, i + 1), h[0]); });
         ws.getRow(1).height = 30;
         rows.forEach(function (en, ri) {
           var n = ri + 2, who = en.by ? (names.get(en.by) || "مستخدم") : "";
-          var vals = [xlDateTime(en.at), en.t === "clear" ? "تفريغ الخلية" : "حفظ", en.l, xlDate(en.p), en.s ? WORD[en.s] : (en.t === "save" ? WORD.unchecked : ""), xlDate(en.i), en.b || "", en.n, who, xlDate(expOf(en.p))];
+          var vals = [xlDateTime(en.at), en.t === "clear" ? "تفريغ الخلية" : "حفظ", en.l, xlDate(en.p), en.s ? WORD[en.s] : (en.t === "save" ? WORD.unchecked : ""), xlDate(en.i), en.n, who, xlDate(expOf(en.p))];
           vals.forEach(function (v, i) {
             var cl = ws.getCell(n, i + 1);
             cl.value = v === "" ? null : v;
-            xlBody(cl, i === 7, i === 7);
+            xlBody(cl, i === 6, i === 6);
           });
           ws.getCell(n, 1).numFmt = "dd/mm/yyyy hh:mm";
           ws.getCell(n, 4).numFmt = "dd/mm/yyyy";
           ws.getCell(n, 6).numFmt = "dd/mm/yyyy";
-          ws.getCell(n, 10).numFmt = "dd/mm/yyyy";
+          ws.getCell(n, 9).numFmt = "dd/mm/yyyy";
           if (en.s) {
             var sc = ws.getCell(n, 5);
             sc.fill = xlSolid(XL[en.s].fill);
@@ -4600,8 +4474,40 @@ details.steps ol > li { min-width: 0; }
     ).then(function () { b.disabled = false; });
   });
 
+  /* ---------- recent changes (read-only link) ---------- */
+  function changeHTML(r, names) {
+    var li = entryHTML(r.e, names);
+    return li.replace('<li class="log-item">', function (m) { return m + '<div class="log-pos">' + esc(posText(r.lot)) + "</div>"; });
+  }
+  function loadChanges() {
+    var tok = ++chTok, box = $("ch-body");
+    box.innerHTML = '<p class="arch-empty">جارٍ تحميل آخر التغييرات…</p>';
+    if (!store || !store.recent) { box.innerHTML = '<p class="arch-empty">غير متاح الآن.</p>'; return; }
+    store.recent(40).then(function (list) {
+      var rows = list.map(function (it) { return { lot: it.lot, e: normalizeEntry(it.e) }; }).filter(function (r) { return !!r.e.at; });
+      rows.sort(function (a, b) { return byAtDesc(a.e, b.e); });
+      return resolveNames(rows.map(function (r) { return r.e.by; })).then(function (names) {
+        if (tok !== chTok) return;
+        if (!rows.length) { box.innerHTML = '<p class="arch-empty">لا توجد تغييرات مسجّلة بعد.</p>'; return; }
+        box.innerHTML = '<ol class="log">' + rows.map(function (r) { return changeHTML(r, names); }).join("") + "</ol>";
+      });
+    }).catch(function () {
+      if (tok !== chTok) return;
+      box.innerHTML = '<p class="arch-empty">تعذّر تحميل التغييرات. تأكد من الاتصال وحاول مرة أخرى.</p>';
+    });
+  }
+  $("btn-changes").addEventListener("click", function () { openDlg($("dlg-changes")); loadChanges(); });
+  $("ch-refresh").addEventListener("click", loadChanges);
+  $("ch-close").addEventListener("click", function () { closeDlg($("dlg-changes")); });
+  $("dlg-changes").addEventListener("click", function (e) { if (e.target === $("dlg-changes")) closeDlg($("dlg-changes")); });
+
   /* ---------- start ---------- */
   async function boot() {
+    if (window.__standalone && window.__standalone.readOnly) {
+      state.canWrite = false;
+      document.body.classList.add("viewer");
+      $("btn-changes").hidden = false;
+    }
     render();
     var S = window.__standalone;
     try { await S.ready; } catch (e) { /* never rejects */ }
