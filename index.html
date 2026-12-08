@@ -299,6 +299,7 @@ textarea { min-height: 84px; resize: vertical; }
 .rep-tbl th, .rep-tbl td { padding: 7px 6px; border-bottom: 1px solid var(--line); text-align: center; white-space: nowrap; }
 .rep-tbl th:first-child, .rep-tbl td:first-child { text-align: start; }
 .rep-h { margin: 14px 0 6px; font-size: 15px; }
+.rep-sum { margin: 8px 0; padding: 0 18px 0 0; font-size: 13.5px; line-height: 1.8; }
 .rep-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; font-size: 13px; line-height: 1.6; }
 .rep-list li { padding: 8px 10px; border-radius: 10px; border: 1.5px solid var(--live-line); background: var(--live-bg); color: var(--live-fg); }
 .rep-list span { font-weight: 400; }
@@ -535,7 +536,7 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #cp-xl, body.view
           <button type="button" class="icon-btn" id="btn-climate" aria-label="الحرارة والرطوبة"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.8V5a2 2 0 1 0-4 0v9.8a4 4 0 1 0 4 0z"/></svg></button>
           <button type="button" class="icon-btn" id="btn-plan" aria-label="خطة الفحص اليوم"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/></svg></button>
           <button type="button" class="icon-btn" id="btn-fifo" aria-label="ترتيب الصرف والتنبيهات"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></button>
-          <button type="button" class="icon-btn" id="btn-report" aria-label="تقرير شهري"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20V10M12 20V4M19 20v-7"/></svg></button>
+          <button type="button" class="icon-btn" id="btn-report" aria-label="التقارير الأسبوعية والشهرية"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20V10M12 20V4M19 20v-7"/></svg></button>
           <button type="button" class="icon-btn" id="btn-sync" aria-label="المزامنة والنسخ الاحتياطي"></button>
           <button type="button" class="icon-btn" id="btn-settings" aria-label="تعديل تقسيمة المخزن">
             <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>
@@ -871,13 +872,25 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #cp-xl, body.view
   <dialog id="dlg-rep" class="sheet" aria-labelledby="rep-title">
     <div class="sheet-in">
       <div class="sheet-head">
-        <h2 id="rep-title" tabindex="-1">التقرير الشهري</h2>
+        <h2 id="rep-title" tabindex="-1">التقرير المفصل</h2>
         <button type="button" class="icon-btn" id="rep-close" aria-label="إغلاق"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
       </div>
       <div class="field">
+        <p class="lbl" id="rep-mode-lbl">نوع التقرير</p>
+        <div class="viewseg" id="rep-mode" role="group" aria-labelledby="rep-mode-lbl">
+          <button type="button" data-mode="week" aria-pressed="false">أسبوعي</button>
+          <button type="button" data-mode="month" aria-pressed="true">شهري</button>
+        </div>
+      </div>
+      <div class="field" id="rep-month-wrap">
         <label for="rep-month">الشهر</label>
         <input id="rep-month" type="month" placeholder="2026-11">
-        <p class="hint">يُحسب من أرشيف الخلايا حسب تاريخ الفحص. لكل خلية نتيجة واحدة في اليوم.</p>
+        <p class="hint">يجمع الفحوصات (حسب تاريخ الفحص) والأجولة وعمليات التبخير والإجراءات التصحيحية وحركة المرصات والحرارة والرطوبة. لكل خلية نتيجة واحدة في اليوم.</p>
+      </div>
+      <div class="field" id="rep-day-wrap" hidden>
+        <label for="rep-day">أي يوم داخل الأسبوع</label>
+        <input id="rep-day" type="date">
+        <p class="hint" id="rep-day-hint"></p>
       </div>
       <div id="rep-body" aria-live="polite"></div>
       <div class="field">
@@ -3868,11 +3881,12 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #cp-xl, body.view
   }
   function pctText(x, t) { return t ? (Math.round(x * 1000 / t) / 10) + "%" : "—"; }
   /* one result per cell per inspection date (the latest save wins); only saves with a status count */
-  function monthReport(archive, ym) {
-    var best = new Map();
+  function monthReport(archive, ym) { return rangeReport(archive, ym + "-01", ym + "-31"); }
+  function rangeReport(archive, from, to) {
+    var best = new Map(), ym = from.slice(0, 7);
     archive.forEach(function (list, key) {
       (list || []).map(normalizeEntry).forEach(function (en) {
-        if (en.t !== "save" || !en.s || en.i.slice(0, 7) !== ym) return;
+        if (en.t !== "save" || !en.s || en.i < from || en.i > to) return;
         var id = key + "|" + en.i, old = best.get(id);
         if (!old || en.at > old.en.at) best.set(id, { k: key, en: en });
       });
@@ -3890,96 +3904,184 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #cp-xl, body.view
     r.lives.sort(byDate);
     return r;
   }
+  var repMode = "month";
+  var REP_DAYS = ["السبت", "الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة"];
+  function weekRange(iso) {
+    var t = parseISO(iso);
+    if (t === null) return null;
+    var off = (new Date(t).getUTCDay() + 1) % 7, from = addDaysISO(iso, -off);
+    return { from: from, to: addDaysISO(from, 6) };
+  }
+  function repRange() {
+    if (repMode === "week") { var d = $("rep-day").value; return d ? weekRange(d) : null; }
+    var ym = $("rep-month").value;
+    if (!/^\d{4}-\d{2}$/.test(ym)) return null;
+    var last = new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5), 0)).getUTCDate();
+    return { from: ym + "-01", to: ym + "-" + pad2(last) };
+  }
+  function atDay(at) { var d = new Date(at); return isNaN(d.getTime()) ? "" : d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()); }
+  function inRange(iso, a, b) { return typeof iso === "string" && iso >= a && iso <= b; }
+  function repTitle(r) { return r.mode === "week" ? "التقرير الأسبوعي المفصل لنشاط الحشرات" : "التقرير الشهري المفصل لنشاط الحشرات"; }
+  function repPeriod(r) { return r.mode === "week" ? "الأسبوع: من " + fmtDate(r.from) + " إلى " + fmtDate(r.to) : "الشهر: " + r.ym.slice(5) + "/" + r.ym.slice(0, 4); }
+  function repWho(r, by) { return by ? (r.names.get(by) || "مستخدم") : ""; }
+  function periodReport(rg) {
+    var r = rangeReport(repArchive, rg.from, rg.to), from = rg.from, to = rg.to;
+    r.mode = repMode; r.from = from; r.to = to; r.names = new Map();
+    r.moves = [];
+    repArchive.forEach(function (list, key) {
+      (list || []).map(normalizeEntry).forEach(function (en) {
+        if (!en.at || !(en.t === "clear" || !en.s)) return;
+        var d = atDay(en.at);
+        if (inRange(d, from, to)) r.moves.push({ k: key, en: en, d: d });
+      });
+    });
+    r.moves.sort(function (a, b) { return a.en.at < b.en.at ? -1 : a.en.at > b.en.at ? 1 : 0; });
+    r.fums = (flList || []).filter(function (f) { return inRange(f.d, from, to); }).sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; });
+    r.capas = (cpList || []).filter(function (c) { return inRange(c.dd, from, to) || inRange(c.cd, from, to); }).sort(function (a, b) { return a.dd < b.dd ? -1 : a.dd > b.dd ? 1 : 0; });
+    r.climate = (climateList || []).filter(function (c) { return inRange(c.d, from, to); });
+    r.climateGap = from < climateFrom();
+    var bk = [], idx = {};
+    if (r.mode === "week") {
+      for (var i = 0; i < 7; i++) { var d0 = addDaysISO(from, i); idx[d0] = bk.length; bk.push({ key: d0, label: REP_DAYS[i] + " " + fmtDate(d0), total: 0, sacks: 0, live: 0, dead: 0, clean: 0, fum: 0 }); }
+    } else {
+      var ws = weekRange(from).from;
+      while (ws <= to) {
+        var we = addDaysISO(ws, 6);
+        idx[ws] = bk.length;
+        bk.push({ key: ws, label: fmtDate(ws < from ? from : ws) + " ← " + fmtDate(we > to ? to : we), total: 0, sacks: 0, live: 0, dead: 0, clean: 0, fum: 0 });
+        ws = addDaysISO(ws, 7);
+      }
+    }
+    var bkOf = function (d) { var k = r.mode === "week" ? d : weekRange(d).from; return idx[k] === undefined ? null : bk[idx[k]]; };
+    r.items.forEach(function (it) { var b = bkOf(it.en.i); if (!b) return; b.total++; b[it.en.s]++; b.sacks += it.en.k || 0; });
+    r.fums.forEach(function (f) { var b = bkOf(f.d); if (b) b.fum++; });
+    r.buckets = bk;
+    r.over = r.climate.filter(climateRisky).length;
+    r.capaOpened = r.capas.filter(function (c) { return inRange(c.dd, from, to); }).length;
+    r.capaClosed = r.capas.filter(function (c) { return c.st === "done" && inRange(c.cd, from, to); }).length;
+    r.cleared = r.moves.filter(function (m) { return m.en.t === "clear"; }).length;
+    r.registered = r.moves.length - r.cleared;
+    r.has = !!(r.total || r.moves.length || r.fums.length || r.capas.length || r.climate.length);
+    return r;
+  }
+  function repSummaryLines(r) {
+    var o = [];
+    o.push("الفحوصات: " + r.total + " (سليم " + r.clean + " · ميت " + r.dead + " · حي " + r.live + ") · الأجولة المفحوصة: " + r.sacks);
+    o.push("عمليات التبخير: " + r.fums.length);
+    o.push("الإجراءات التصحيحية: فُتح " + r.capaOpened + " · أُغلق " + r.capaClosed);
+    o.push("حركة المرصات: تسجيل أو تعديل " + r.registered + " · تفريغ " + r.cleared);
+    o.push(r.climate.length ? "الحرارة والرطوبة: " + r.climate.length + " قراءة، منها " + r.over + " فوق الحد" : "الحرارة والرطوبة: لا توجد قراءات");
+    return o;
+  }
+  function repSections(r) {
+    var pos = function (key) { return capaPos(key); }, out = [];
+    out.push({ t: r.mode === "week" ? "التفصيل اليومي" : "التفصيل الأسبوعي", heads: [r.mode === "week" ? "اليوم" : "الأسبوع", "فحوصات", "الأجولة", "حي", "ميت", "سليم", "تبخير"],
+      rows: r.buckets.map(function (b) { return [b.label, b.total, b.sacks, b.live, b.dead, b.clean, b.fum]; }) });
+    out.push({ t: "حسب الجزء", heads: ["الجزء", "فحوصات", "الأجولة", "حي", "ميت", "سليم", "نسبة الإصابة"],
+      rows: Object.keys(r.parts).map(function (pid) { var p = r.parts[pid]; return [partName(pid), p.total, p.sacks, p.live, p.dead, p.clean, pctText(p.live + p.dead, p.total)]; }) });
+    out.push({ t: "الفحوصات خلال الفترة", heads: ["تاريخ الفحص", "المرص", "الموقع", "الحالة", "الأجولة", "تاريخ الإنتاج", "ملاحظات", "بواسطة"],
+      rows: r.items.map(function (it) { return [fmtDate(it.en.i), it.en.l || "بدون اسم", pos(it.k), WORD[it.en.s], it.en.k || "", it.en.p ? fmtDate(it.en.p) : "", it.en.n, repWho(r, it.en.by)]; }) });
+    out.push({ t: "مرصات بنشاط حي", heads: ["المرص", "الموقع", "تاريخ الفحص", "الأجولة", "التبخير", "ملاحظات"],
+      rows: r.lives.map(function (it) {
+        var fz = (flList || []).filter(function (f) { return f.lot === it.k && f.d >= it.en.i; }).sort(function (a, b) { return a.d < b.d ? -1 : 1; })[0];
+        return [it.en.l || "بدون اسم", pos(it.k), fmtDate(it.en.i), it.en.k || "", fz ? "بُخّر من " + fmtDate(fz.d) + " (" + (fz.mat || "") + ")" : "لم يُسجّل تبخير", it.en.n];
+      }) });
+    out.push({ t: "عمليات التبخير", heads: ["تاريخ البدء", "المرص", "الموقع", "المادة", "الجرعة", "المدة (يوم)", "ينتهي", "المسؤول", "ملاحظات"],
+      rows: r.fums.map(function (f) { return [fmtDate(f.d), f.label || "بدون اسم", pos(f.lot), f.mat || "", f.dose || "", f.days, fmtDate(addDaysISO(f.d, f.days)), f.who || "", f.note || ""]; }) });
+    out.push({ t: "الإجراءات التصحيحية", heads: ["تاريخ الانحراف", "المرص", "الموقع", "الانحراف", "الإجراء", "المسؤول", "الموعد", "الحالة", "تاريخ الإغلاق"],
+      rows: r.capas.map(function (c) { return [fmtDate(c.dd), c.label || "بدون اسم", pos(c.lot), c.dev || "", c.action || "", c.who || "", c.due ? fmtDate(c.due) : "", c.st === "done" ? "مغلق" : "مفتوح", c.cd ? fmtDate(c.cd) : ""]; }) });
+    out.push({ t: "حركة المرصات", heads: ["التاريخ والوقت", "المرص", "الموقع", "الحدث", "بواسطة"],
+      rows: r.moves.map(function (m) { return [fmtDateTime(m.en.at), m.en.l || "بدون اسم", pos(m.k), m.en.t === "clear" ? "تفريغ الخلية" : "تسجيل أو تعديل بيانات مرص", repWho(r, m.en.by)]; }) });
+    out.push({ t: "الحرارة والرطوبة", heads: ["التاريخ", "الحرارة (°م)", "الرطوبة (%)", "الحالة"],
+      rows: r.climate.map(function (c) { return [fmtDate(c.d), c.t, c.h, climateRisky(c) ? "فوق الحد" : "طبيعي"]; }) });
+    return out.filter(function (x) { return x.rows.length; });
+  }
+  function repTableHTML(sec, cap) {
+    var rows = sec.rows.slice(0, cap);
+    return '<div class="rep-scroll"><table class="rep-tbl"><thead><tr>' + sec.heads.map(function (x) { return "<th>" + x + "</th>"; }).join("") + "</tr></thead><tbody>" +
+      rows.map(function (rw) { return "<tr>" + rw.map(function (v) { return "<td>" + esc(String(v == null ? "" : v)) + "</td>"; }).join("") + "</tr>"; }).join("") + "</tbody></table></div>" +
+      (sec.rows.length > cap ? '<p class="fine">والباقي (' + (sec.rows.length - cap) + ') في ملف الإكسل.</p>' : "");
+  }
+  function repIds(r) { return r.items.map(function (it) { return it.en.by; }).concat(r.moves.map(function (m) { return m.en.by; })); }
   function paintReport() {
     if (!repArchive) return;
-    var ym = $("rep-month").value, box = $("rep-body"), xl = $("rep-xl");
-    if (!/^\d{4}-\d{2}$/.test(ym)) { repData = null; xl.disabled = true; box.innerHTML = '<p class="fine">اختر الشهر.</p>'; return; }
-    var r = monthReport(repArchive, ym);
+    var box = $("rep-body"), xl = $("rep-xl"), rg = repRange();
+    $("rep-audit").hidden = repMode === "week";
+    if (repMode === "week") $("rep-day-hint").textContent = rg ? "الأسبوع من السبت " + fmtDate(rg.from) + " إلى الجمعة " + fmtDate(rg.to) : "";
+    if (!rg) { repData = null; xl.disabled = true; box.innerHTML = '<p class="fine">' + (repMode === "week" ? "اختر يومًا." : "اختر الشهر.") + "</p>"; return; }
+    var r = periodReport(rg);
     repData = r;
-    xl.disabled = !r.total;
-    if (!r.total) { box.innerHTML = '<p class="fine">لا توجد فحوصات مسجّلة في هذا الشهر.</p>'; return; }
-    var h = '<div class="rep-grid">' + [["الفحوصات", r.total, ""], ["سليم", r.clean, "clean"], ["نشاط ميت", r.dead, "dead"], ["نشاط حي", r.live, "live"]].map(function (c) {
-      return '<div class="rep-box" data-k="' + c[2] + '"><b>' + c[1] + "</b><span>" + c[0] + "</span></div>";
-    }).join("") + "</div>";
-    h += '<p class="rep-rate">عدد الأجولة المفحوصة: <b class="num">' + r.sacks + "</b><br>نسبة الإصابة (حي + ميت): <b>"; h += '' + pctText(r.live + r.dead, r.total) + "</b><br>نسبة النشاط الحي: <b>" + pctText(r.live, r.total) + "</b></p>";
-    h += '<h3 class="rep-h">اتجاه آخر 6 شهور</h3>' + trendSVG(repArchive, ym) + '<p class="fine">برتقالي: نسبة الإصابة (حي + ميت) · أحمر: النشاط الحي</p>';
-    h += hotHTML(repArchive, false);
-    h += '<div class="rep-scroll"><table class="rep-tbl"><thead><tr><th>الجزء</th><th>فحوصات</th><th>أجولة</th><th>حي</th><th>ميت</th><th>سليم</th><th>إصابة</th></tr></thead><tbody>';
-    h += Object.keys(r.parts).map(function (pid) {
-      var p = r.parts[pid];
-      return "<tr><td>" + esc(partName(pid)) + "</td><td>" + p.total + "</td><td>" + p.sacks + "</td><td>" + p.live + "</td><td>" + p.dead + "</td><td>" + p.clean + "</td><td>" + pctText(p.live + p.dead, p.total) + "</td></tr>";
-    }).join("") + "</tbody></table></div>";
-    if (r.lives.length) {
-      h += '<h3 class="rep-h">مرصات بنشاط حي (' + r.lives.length + ")</h3>";
-      h += '<ul class="rep-list">' + r.lives.slice(0, 30).map(function (it) {
-        var k = parseKey(it.k);
-        return "<li><b>" + esc(it.en.l || "بدون اسم") + "</b> · " + esc(partName(k ? k.pid : "")) + (k ? " · صف " + k.r + " · عمود " + k.c : "") + " · فحص " + fmtDate(it.en.i) + (it.en.k ? " · " + it.en.k + " جوال" : "") + (it.en.n ? "<br><span>" + esc(it.en.n) + "</span>" : "") + "</li>";
-      }).join("") + "</ul>";
-      if (r.lives.length > 30) h += '<p class="fine">والباقي في ملف الإكسل.</p>';
-    }
-    h += expSectionHTML(false);
-    box.innerHTML = h;
+    xl.disabled = !r.has;
+    if (!r.has) { box.innerHTML = '<p class="fine">لا توجد أحداث مسجّلة في هذه الفترة.</p>'; return; }
+    var draw = function () {
+      if (repData !== r) return;
+      var h = '<p class="fine"><b>' + repPeriod(r) + "</b></p>";
+      h += '<div class="rep-grid">' + [["الفحوصات", r.total, ""], ["سليم", r.clean, "clean"], ["نشاط ميت", r.dead, "dead"], ["نشاط حي", r.live, "live"]].map(function (c) {
+        return '<div class="rep-box" data-k="' + c[2] + '"><b>' + c[1] + "</b><span>" + c[0] + "</span></div>";
+      }).join("") + "</div>";
+      h += '<p class="rep-rate">عدد الأجولة المفحوصة: <b class="num">' + r.sacks + "</b><br>نسبة الإصابة (حي + ميت): <b>" + pctText(r.live + r.dead, r.total) + "</b><br>نسبة النشاط الحي: <b>" + pctText(r.live, r.total) + "</b></p>";
+      h += '<h3 class="rep-h">ملخص ما حدث</h3><ul class="rep-sum">' + repSummaryLines(r).map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>";
+      if (r.mode === "month") h += '<h3 class="rep-h">اتجاه آخر 6 شهور</h3>' + trendSVG(repArchive, r.ym) + '<p class="fine">برتقالي: نسبة الإصابة (حي + ميت) · أحمر: النشاط الحي</p>' + hotHTML(repArchive, false);
+      repSections(r).forEach(function (sec) { h += '<h3 class="rep-h">' + sec.t + " (" + sec.rows.length + ")</h3>" + repTableHTML(sec, 120); });
+      if (r.climateGap) h += '<p class="fine">قراءات الحرارة والرطوبة المتاحة تغطي آخر 90 يومًا فقط.</p>';
+      h += expSectionHTML(false);
+      box.innerHTML = h;
+    };
+    resolveNames(repIds(r)).then(function (names) { r.names = names; draw(); }, draw);
   }
   function exportMonthReport() {
-    if (!repData || !repData.total || repBusy || !downloadsCap) return;
+    if (!repData || !repData.has || repBusy || !downloadsCap) return;
     var r = repData, btn = $("rep-xl"), X = null;
     repBusy = true;
     btn.disabled = true;
     loadExcelJS().then(function (x) {
       X = x;
-      return resolveNames(r.items.map(function (it) { return it.en.by; }));
+      return resolveNames(repIds(r));
     }).then(function (names) {
+      r.names = names;
       var wb = new X.Workbook();
       wb.creator = "نظام الجودة";
       wb.created = new Date();
       var put = function (sh, row, vals, head) {
         vals.forEach(function (v, i) { var c = sh.getCell(row, i + 1); if (head) xlHead(c, v); else { c.value = v; xlBody(c, false, false); } });
       };
-      var ws = wb.addWorksheet("ملخص الشهر", { views: [{ rightToLeft: true }] });
-      [26, 14, 10, 10, 10, 16, 14].forEach(function (w, i) { ws.getColumn(i + 1).width = w; });
-      put(ws, 1, ["تقرير الفحص الشهري", r.ym.slice(5) + "/" + r.ym.slice(0, 4)], true);
-      put(ws, 2, ["عدد الفحوصات", r.total]);
-      put(ws, 3, ["سليم", r.clean]);
-      put(ws, 4, ["نشاط ميت", r.dead]);
-      put(ws, 5, ["نشاط حي", r.live]);
-      put(ws, 6, ["نسبة الإصابة (حي + ميت)", (r.live + r.dead) / r.total]);
-      put(ws, 7, ["نسبة النشاط الحي", r.live / r.total]);
-      put(ws, 8, ["عدد الأجولة المفحوصة", r.sacks]);
-      ws.getCell(8, 2).numFmt = "#,##0";
-      ws.getCell(6, 2).numFmt = "0.0%";
-      ws.getCell(7, 2).numFmt = "0.0%";
-      put(ws, 9, ["الجزء", "الفحوصات", "حي", "ميت", "سليم", "نسبة الإصابة", "الأجولة المفحوصة"], true);
-      Object.keys(r.parts).forEach(function (pid, i) {
-        var p = r.parts[pid];
-        put(ws, 10 + i, [partName(pid), p.total, p.live, p.dead, p.clean, (p.live + p.dead) / p.total, p.sacks]);
-        ws.getCell(10 + i, 6).numFmt = "0.0%";
-        ws.getCell(10 + i, 7).numFmt = "#,##0";
-      });
+      var pct = function (a, b) { return b ? a / b : null; };
+      var ws = wb.addWorksheet("ملخص", { views: [{ rightToLeft: true }] });
+      [34, 16, 10, 10, 10, 16, 14].forEach(function (w, i) { ws.getColumn(i + 1).width = w; });
+      put(ws, 1, [repTitle(r), repPeriod(r)], true);
+      var sm = [["عدد الفحوصات", r.total], ["عدد الأجولة المفحوصة", r.sacks], ["سليم", r.clean], ["نشاط ميت", r.dead], ["نشاط حي", r.live],
+        ["نسبة الإصابة (حي + ميت)", pct(r.live + r.dead, r.total)], ["نسبة النشاط الحي", pct(r.live, r.total)],
+        ["عمليات التبخير", r.fums.length], ["إجراءات تصحيحية فُتحت", r.capaOpened], ["إجراءات تصحيحية أُغلقت", r.capaClosed],
+        ["مرصات سُجّلت أو عُدّلت", r.registered], ["مرصات فُرّغت", r.cleared], ["قراءات حرارة ورطوبة فوق الحد", r.over]];
+      sm.forEach(function (x, i) { put(ws, 2 + i, x); });
+      ws.getCell(7, 2).numFmt = "0.0%"; ws.getCell(8, 2).numFmt = "0.0%"; ws.getCell(3, 2).numFmt = "#,##0";
+      var nextRow = 3 + sm.length;
       var ntx = ($("rep-notes").value || "").trim();
       if (ntx) {
-        var nr = 11 + Object.keys(r.parts).length, nc = ws.getCell(nr + 1, 1);
-        put(ws, nr, ["ملاحظات وإجراءات تصحيحية"], true);
+        var nc = ws.getCell(nextRow + 1, 1);
+        put(ws, nextRow, ["ملاحظات وإجراءات تصحيحية"], true);
         nc.value = ntx;
         xlBody(nc, true, true);
-        ws.mergeCells(nr + 1, 1, nr + 1, 6);
-        ws.getRow(nr + 1).height = Math.max(30, 15 * (ntx.split("\n").length + Math.floor(ntx.length / 70)));
+        ws.mergeCells(nextRow + 1, 1, nextRow + 1, 6);
+        ws.getRow(nextRow + 1).height = Math.max(30, 15 * (ntx.split("\n").length + Math.floor(ntx.length / 70)));
       }
-      var w2 = wb.addWorksheet("فحوصات الشهر", { views: [{ rightToLeft: true, state: "frozen", ySplit: 1 }] });
-      var heads = [["تاريخ الفحص", 15], ["الجزء", 14], ["الصف", 8], ["العمود", 8], ["رقم / اسم المرص", 18], ["تاريخ الإنتاج", 15], ["الحالة", 14], ["ملاحظات", 40], ["بواسطة", 16], ["عدد الأجولة المفحوصة", 20]];
-      heads.forEach(function (h, i) { w2.getColumn(i + 1).width = h[1]; xlHead(w2.getCell(1, i + 1), h[0]); });
-      w2.getRow(1).height = 30;
-      r.items.forEach(function (it, ri) {
-        var en = it.en, k = parseKey(it.k), n = ri + 2;
-        var vals = [xlDate(en.i), partName(k ? k.pid : ""), k ? k.r : "", k ? k.c : "", en.l, xlDate(en.p), WORD[en.s], en.n, en.by ? (names.get(en.by) || "مستخدم") : "", en.k || ""];
-        vals.forEach(function (v, i) { var c = w2.getCell(n, i + 1); c.value = v === "" ? null : v; xlBody(c, i === 7, i === 7); });
-        w2.getCell(n, 1).numFmt = "dd/mm/yyyy";
-        w2.getCell(n, 6).numFmt = "dd/mm/yyyy";
-        w2.getCell(n, 10).numFmt = "#,##0";
-        var sc = w2.getCell(n, 7);
-        sc.fill = xlSolid(XL[en.s].fill);
-        sc.font = { name: XL_FONT, size: 11, bold: true, color: { argb: XL[en.s].font } };
+      repSections(r).forEach(function (sec) {
+        var sh = wb.addWorksheet(sec.t.slice(0, 31), { views: [{ rightToLeft: true, state: "frozen", ySplit: 1 }] });
+        sec.heads.forEach(function (h, i) { sh.getColumn(i + 1).width = /ملاحظات|الإجراء|الانحراف|التبخير|الموقع/.test(h) ? 34 : 16; xlHead(sh.getCell(1, i + 1), h); });
+        sh.getRow(1).height = 30;
+        sec.rows.forEach(function (rw, ri) {
+          rw.forEach(function (v, i) {
+            var c = sh.getCell(ri + 2, i + 1);
+            c.value = v === "" || v === null || v === undefined ? null : v;
+            xlBody(c, /ملاحظات|الإجراء|الانحراف|التبخير|الموقع/.test(sec.heads[i]), false);
+            if (sec.heads[i] === "الحالة") {
+              var key = v === "حي" ? "live" : v === "ميت" ? "dead" : v === "سليم" ? "clean" : "";
+              if (key) { c.fill = xlSolid(XL[key].fill); c.font = { name: XL_FONT, size: 11, bold: true, color: { argb: XL[key].font } }; }
+            }
+          });
+        });
+        sh.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: sec.heads.length } };
       });
-      w2.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: heads.length } };
       var xrows = expiryRows(state.lots, state.layout, todayISO());
       if (xrows.length) {
         var w3 = wb.addWorksheet("الصلاحية الحالية", { views: [{ rightToLeft: true, state: "frozen", ySplit: 1 }] });
@@ -3996,13 +4098,14 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #cp-xl, body.view
       }
       return wb.xlsx.writeBuffer();
     }).then(function (buf) {
-      return downloadsCap.save({ filename: "monthly-report-" + (whActive === "1" ? "" : whActive + "-") + r.ym.slice(5) + "-" + r.ym.slice(0, 4) + ".xlsx", data: new Blob([buf], { type: XLSX_MIME }) });
+      var nm = r.mode === "week" ? "weekly-report-" + r.from : "monthly-report-" + r.ym.slice(5) + "-" + r.ym.slice(0, 4);
+      return downloadsCap.save({ filename: (whActive === "1" ? "" : whActive + "-") + nm + ".xlsx", data: new Blob([buf], { type: XLSX_MIME }) });
     }).then(function () {
       toast("تم حفظ ملف الإكسل");
     }, function (ex) {
       if (ex && ex.code === "declined") return;
       toast(ex && ex.message === "exceljs_load" ? "تعذّر تحميل مكتبة الإكسل. تحقق من الاتصال وحاول مرة أخرى." : "تعذّر تجهيز الملف. حاول مرة أخرى.");
-    }).then(function () { repBusy = false; btn.disabled = !repData || !repData.total; });
+    }).then(function () { repBusy = false; btn.disabled = !repData || !repData.has; });
   }
   /* hotspot map: where live activity was found again and again in the last 12 months */
   function hotHTML(archive, print) {
@@ -4316,7 +4419,7 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #cp-xl, body.view
       return m ? m[3] + "-" + m[2] + "-" + m[1] : /^\d{4}-\d{2}-\d{2}$/.test(txt || "") ? txt : "";
     }
     $("cal-m").innerHTML = CAL_MONTHS.map(function (m, i) { return '<option value="' + i + '">' + m + "</option>"; }).join("");
-    ["f-produced", "f-inspected", "cf-dd", "cf-due", "fm-d", "cl-date"].forEach(function (id) {
+    ["f-produced", "f-inspected", "cf-dd", "cf-due", "fm-d", "cl-date", "rep-day"].forEach(function (id) {
       var el = $(id);
       if (!el) return;
       var cur = desc.get.call(el);
@@ -4345,7 +4448,7 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #cp-xl, body.view
     $("cal-close").addEventListener("click", function () { closeDlg($("dlg-cal")); });
     $("dlg-cal").addEventListener("click", function (e) { if (e.target === $("dlg-cal")) closeDlg($("dlg-cal")); });
   })();
-  function repNotesKey() { return "lots-rep-notes-" + whActive + "-" + $("rep-month").value; }
+  function repNotesKey() { var rg = repRange(); return "lots-rep-notes-" + whActive + "-" + (repMode === "week" ? "w" + (rg ? rg.from : "") : $("rep-month").value); }
   function loadRepNotes() {
     var v = "";
     try { v = localStorage.getItem(repNotesKey()) || ""; } catch (e) { /* none */ }
@@ -4359,25 +4462,19 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #cp-xl, body.view
   });
   /* official printable report: the browser's print dialog saves it as PDF */
   function printReport() {
-    if (!repData || !repData.total) { toast("لا توجد فحوصات لهذا الشهر"); return; }
+    if (!repData || !repData.has) { toast("لا توجد أحداث لهذه الفترة"); return; }
     var r = repData, wn = whNameOf(whActive) || state.layout.name || "المخزن", logo = document.querySelector(".brand img");
     var th = function (cells) { return "<tr>" + cells.map(function (c) { return "<th>" + c + "</th>"; }).join("") + "</tr>"; };
     var td = function (cells) { return "<tr>" + cells.map(function (c) { return "<td>" + c + "</td>"; }).join("") + "</tr>"; };
-    var h = '<div class="pr-head">' + (logo ? '<img src="' + logo.src + '" alt="">' : "") + "<div><h1>تقرير الفحص الشهري لنشاط الحشرات</h1><p>المخزن: " + esc(wn) + " · الشهر: " + r.ym.slice(5) + "/" + r.ym.slice(0, 4) + " · تاريخ الإصدار: " + fmtDate(todayISO()) + "</p></div></div>";
-    h += '<h2>ملخص الشهر</h2><table class="pr-t">' + th(["عدد الفحوصات", "عدد الأجولة المفحوصة", "سليم", "نشاط ميت", "نشاط حي", "نسبة الإصابة (حي + ميت)", "نسبة النشاط الحي"]) + td([r.total, r.sacks, r.clean, r.dead, r.live, pctText(r.live + r.dead, r.total), pctText(r.live, r.total)]) + "</table>";
-    h += "<h2>اتجاه آخر 6 شهور</h2>" + trendSVG(repArchive, r.ym) + "<p>برتقالي: نسبة الإصابة (حي + ميت) · أحمر: النشاط الحي</p>";
-    h += hotHTML(repArchive, true);
-    h += '<h2>حسب الجزء</h2><table class="pr-t">' + th(["الجزء", "الفحوصات", "الأجولة المفحوصة", "حي", "ميت", "سليم", "نسبة الإصابة"]) + Object.keys(r.parts).map(function (pid) {
-      var p = r.parts[pid];
-      return td([esc(partName(pid)), p.total, p.sacks, p.live, p.dead, p.clean, pctText(p.live + p.dead, p.total)]);
-    }).join("") + "</table>";
-    h += "<h2>مرصات بنشاط حي (" + r.lives.length + ")</h2>";
-    if (r.lives.length) {
-      h += '<table class="pr-t">' + th(["#", "المرص", "الجزء", "الصف", "العمود", "تاريخ الفحص", "عدد الأجولة", "ملاحظات"]) + r.lives.slice(0, 200).map(function (it, i) {
-        var k = parseKey(it.k);
-        return td([i + 1, esc(it.en.l || "بدون اسم"), esc(partName(k ? k.pid : "")), k ? k.r : "", k ? k.c : "", fmtDate(it.en.i), it.en.k || "—", esc(it.en.n)]);
-      }).join("") + "</table>";
-    } else h += "<p>لا توجد مرصات بنشاط حي في هذا الشهر.</p>";
+    var h = '<div class="pr-head">' + (logo ? '<img src="' + logo.src + '" alt="">' : "") + "<div><h1>" + repTitle(r) + "</h1><p>المخزن: " + esc(wn) + " · " + repPeriod(r) + " · تاريخ الإصدار: " + fmtDate(todayISO()) + "</p></div></div>";
+    h += '<h2>ملخص الفترة</h2><table class="pr-t">' + th(["عدد الفحوصات", "عدد الأجولة المفحوصة", "سليم", "نشاط ميت", "نشاط حي", "نسبة الإصابة (حي + ميت)", "نسبة النشاط الحي"]) + td([r.total, r.sacks, r.clean, r.dead, r.live, pctText(r.live + r.dead, r.total), pctText(r.live, r.total)]) + "</table>";
+    h += "<h2>ملخص ما حدث</h2><ul>" + repSummaryLines(r).map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>";
+    if (r.mode === "month") h += "<h2>اتجاه آخر 6 شهور</h2>" + trendSVG(repArchive, r.ym) + "<p>برتقالي: نسبة الإصابة (حي + ميت) · أحمر: النشاط الحي</p>" + hotHTML(repArchive, true);
+    repSections(r).forEach(function (sec) {
+      h += "<h2>" + sec.t + " (" + sec.rows.length + ")</h2>" + auditTable(sec.heads, sec.rows.slice(0, 300));
+      if (sec.rows.length > 300) h += "<p>والباقي في ملف الإكسل.</p>";
+    });
+    if (r.climateGap) h += "<p>قراءات الحرارة والرطوبة المتاحة تغطي آخر 90 يومًا فقط.</p>";
     h += expSectionHTML(true);
     var nt = ($("rep-notes").value || "").trim();
     h += "<h2>ملاحظات وإجراءات تصحيحية</h2>" + (nt ? '<p class="pr-notes">' + esc(nt).replace(/\n/g, "<br>") + "</p>" : '<div class="pr-lines"><div></div><div></div><div></div><div></div></div>');
@@ -4387,20 +4484,35 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #cp-xl, body.view
     window.print();
   }
   $("rep-print").addEventListener("click", printReport);
+  function setRepMode(m) {
+    repMode = m === "week" ? "week" : "month";
+    [].forEach.call($("rep-mode").querySelectorAll("[data-mode]"), function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-mode") === repMode ? "true" : "false"); });
+    $("rep-month-wrap").hidden = repMode === "week";
+    $("rep-day-wrap").hidden = repMode !== "week";
+    $("rep-audit").hidden = repMode === "week";
+    loadRepNotes();
+    paintReport();
+  }
   $("btn-report").addEventListener("click", function () {
     if (state.loading || !store) { toast("انتظر تحميل البيانات"); return; }
     if (!$("rep-month").value) $("rep-month").value = todayISO().slice(0, 7);
+    if (!$("rep-day").value) $("rep-day").value = todayISO();
     loadRepNotes();
     fillSign($("sg-rep"));
     repArchive = null;
     $("rep-xl").disabled = true;
     $("rep-body").innerHTML = '<p class="fine">جارٍ التحميل…</p>';
     openDlg($("dlg-rep"));
-    store.getAllArchive().then(function (m) { repArchive = m; paintReport(); }, function () {
+    var loads = [store.getAllArchive()];
+    if (store.listFum) loads.push(loadFumLog().then(null, function () { /* use what is loaded */ }));
+    if (store.listCapa) loads.push(capaLoad().then(function () { cpLoaded = true; }, function () { /* use what is loaded */ }));
+    Promise.all(loads).then(function (res) { repArchive = res[0]; paintReport(); }, function () {
       $("rep-body").innerHTML = '<p class="fine">تعذّر تحميل البيانات. حاول مرة أخرى.</p>';
     });
   });
+  $("rep-mode").addEventListener("click", function (e) { var b = e.target.closest("[data-mode]"); if (b) setRepMode(b.getAttribute("data-mode")); });
   $("rep-month").addEventListener("input", function () { loadRepNotes(); paintReport(); });
+  $("rep-day").addEventListener("input", function () { loadRepNotes(); paintReport(); });
   $("rep-xl").addEventListener("click", exportMonthReport);
   $("rep-close").addEventListener("click", function () { closeDlg($("dlg-rep")); });
 
