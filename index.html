@@ -1059,6 +1059,51 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #cp-xl, body.view
 
   /* ---------- setup (kept on this device) ---------- */
   function cleanName(x) { return String(x == null ? "" : x).replace(/\s+/g, " ").trim().slice(0, 24); }
+  /* ---------- unique names: one name = one device, per workspace (members/<name>) ---------- */
+  function nameNorm(n) {
+    return String(n == null ? "" : n).toLowerCase().replace(/[\u064B-\u065F\u0670\u0640]/g, "").replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/\s+/g, "");
+  }
+  function nameDocId(n) { return "n_" + encodeURIComponent(nameNorm(n)).replace(/%/g, "~").slice(0, 300); }
+  function deviceId() {
+    var d = lsGet("lots-device-id");
+    if (!d || !/^[a-z0-9]{10,40}$/.test(d)) { d = genKey(); lsSet("lots-device-id", d); }
+    return d;
+  }
+  function nameTakenMsg(n) { return "الاسم «" + n + "» مستخدم أو مشابه لاسم مسجّل من جهاز آخر. اكتب اسمًا مختلفًا (مثلًا الاسم الأول مع اسم الأب) وجرّب مرة أخرى."; }
+  function claimName(cfg, key, name, oldName) {
+    var id = nameDocId(name), dev = deviceId();
+    return openDb(cfg).then(function (x) {
+      var r = x.F.doc(x.db, "warehouses", key, "members", id), me = { name: name, dev: dev, at: Date.now() };
+      var work = typeof x.F.runTransaction === "function"
+        ? x.F.runTransaction(x.db, function (tx) {
+            return tx.get(r).then(function (sn) {
+              if (sn.exists() && (sn.data() || {}).dev !== dev) throw { code: "name_taken" };
+              tx.set(r, me);
+            });
+          })
+        : x.F.getDocFromServer(r).then(function (sn) {
+            if (sn.exists() && (sn.data() || {}).dev !== dev) throw { code: "name_taken" };
+            return x.F.setDoc(r, me);
+          });
+      return withTimeout(work, 15000).then(function () {
+        if (!oldName || nameNorm(oldName) === nameNorm(name)) return;
+        var o = x.F.doc(x.db, "warehouses", key, "members", nameDocId(oldName));
+        return x.F.getDoc(o).then(function (sn) { if (sn.exists() && (sn.data() || {}).dev === dev) return x.F.deleteDoc(o); }).then(null, function () { /* old claim stays */ });
+      });
+    });
+  }
+  /* devices that joined before this check existed register their current name once, without ever being blocked */
+  function silentClaim(s) {
+    var flag = "lots-claim-" + s.key, norm = nameNorm(s.name);
+    if (lsGet(flag) === norm) return;
+    openDb(s.cfg).then(function (x) {
+      var r = x.F.doc(x.db, "warehouses", s.key, "members", nameDocId(s.name));
+      return x.F.getDoc(r).then(function (sn) {
+        return sn.exists() ? null : x.F.setDoc(r, { name: s.name, dev: deviceId(), at: Date.now() });
+      });
+    }).then(function () { lsSet(flag, norm); }, function () { /* tried again next start */ });
+  }
+
   function validKey(k) { return typeof k === "string" && /^[a-z0-9]{20,64}$/.test(k); }
   function cleanCfg(c) {
     if (!c || typeof c !== "object") return null;
@@ -1602,8 +1647,8 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #cp-xl, body.view
       p.then(function (v) { clearTimeout(t); res(v); }, function (e) { clearTimeout(t); rej(e); });
     });
   }
-  var COLS_COPY = ["lots", "entries", "config", "climate", "fumlog", "capa"];
-  var COLS_DEL = ["lots", "entries", "climate", "fumlog", "capa", "config"];
+  var COLS_COPY = ["lots", "entries", "config", "climate", "fumlog", "capa", "members"];
+  var COLS_DEL = ["lots", "entries", "climate", "fumlog", "capa", "members", "config"];
   function wsPath(key, id) { return id === "1" ? key : key + "-" + id; }
   function hubIds(x, key) {
     return withTimeout(x.F.getDoc(x.F.doc(x.db, "warehouses", key, "config", "hub")), 30000).then(function (sn) {
@@ -1725,12 +1770,14 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #cp-xl, body.view
     if (btn) busy(btn, true, "جارٍ الاتصال…");
     /* a read-only link is tested with a read; it must never write anything */
     (sh.view ? testCloudRead(sh.cfg, sh.key) : testCloud(sh.cfg, sh.key)).then(function () {
+      return sh.view ? null : claimName(sh.cfg, sh.key, name, setup && setup.mode === "cloud" && setup.key === sh.key ? setup.name : "");
+    }).then(function () {
       var s = { mode: "cloud", name: name, cfg: sh.cfg, key: sh.key };
       if (sh.view) s.view = true;
       finish(s, errId);
     }, function (e) {
       if (btn) busy(btn, false);
-      fail(errId, diagnose(e, sh.view));
+      fail(errId, e && e.code === "name_taken" ? nameTakenMsg(name) : diagnose(e, sh.view));
     });
   }
   function copyText(text, input) {
@@ -1785,6 +1832,13 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #cp-xl, body.view
       if (n === setup.name) { msg("الاسم كما هو."); return; }
       var s = { mode: setup.mode, name: n };
       if (setup.mode === "cloud") { s.cfg = setup.cfg; s.key = setup.key; if (setup.view) s.view = true; }
+      if (setup.mode === "cloud" && !setup.view) {
+        msg("جارٍ التحقق من الاسم…");
+        claimName(setup.cfg, setup.key, n, setup.name).then(function () { finish(s, "m-msg"); }, function (e) {
+          msg(e && e.code === "name_taken" ? nameTakenMsg(n) : "تعذّر التحقق من الاسم. تأكد من الاتصال وحاول مرة أخرى.");
+        });
+        return;
+      }
       finish(s, "m-msg");
     });
     $("m-export").addEventListener("click", function () {
@@ -1871,8 +1925,10 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #cp-xl, body.view
       testCloud(cfg, key).then(function () {
         return plan ? runImport(plan, makeCloudStore(cfg, key)) : null;
       }).then(function () {
+        return claimName(cfg, key, name);
+      }).then(function () {
         finish({ mode: "cloud", name: name, cfg: cfg, key: key }, "c-err");
-      }, function (e) { busy(btn, false); fail("c-err", diagnose(e)); });
+      }, function (e) { busy(btn, false); fail("c-err", e && e.code === "name_taken" ? nameTakenMsg(name) : diagnose(e)); });
     });
     $("j-back").addEventListener("click", function () { show(backTo); });
     $("j-go").addEventListener("click", function () {
@@ -1883,6 +1939,7 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #cp-xl, body.view
     });
 
     var sb = $("btn-sync"), isCloud = !!(setup && setup.mode === "cloud"), isView = isCloud && !!setup.view;
+    if (isCloud && !isView) silentClaim(setup);
     sb.innerHTML = isView ? ICON_EYE : isCloud ? ICON_CLOUD : ICON_PHONE;
     sb.setAttribute("aria-label", isView ? "المزامنة: وضع القراءة فقط" : isCloud ? "المزامنة: متصل بمخزن سحابي" : "المزامنة: وضع الجهاز الواحد");
     sb.addEventListener("click", function () { if (setup) openMain(); });
