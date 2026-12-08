@@ -498,7 +498,11 @@ details.steps ol > li { min-width: 0; }
 .chk { display: flex; align-items: flex-start; gap: 10px; font-size: 14.5px; }
 .chk input { width: 20px; height: 20px; margin: 2px 0 0; flex: none; }
 /* read-only (view link) mode: highlight of cells that just changed, and the recent-changes list */
-body.viewer #btn-round { display: none !important; }
+body.viewer .top-actions { display: none !important; }
+@media print {
+  body.viewer #print-area { display: none !important; }
+  body.viewer::after { display: block !important; position: static !important; inset: auto !important; border: 0 !important; content: "الطباعة غير متاحة في وضع القراءة فقط." !important; padding: 24px; font-size: 16px; font-weight: 700; color: #111; }
+}
 .cell[data-new="1"] { position: relative; z-index: 2; box-shadow: 0 0 0 3px var(--accent); }
 .log-pos { font-size: 14.5px; font-weight: 700; }
 @media (prefers-reduced-motion: no-preference) {
@@ -530,7 +534,6 @@ body.viewer #btn-round { display: none !important; }
           <button type="button" class="icon-btn" id="btn-plan" aria-label="خطة الفحص اليوم"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/></svg></button>
           <button type="button" class="icon-btn" id="btn-fifo" aria-label="ترتيب الصرف والتنبيهات"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></button>
           <button type="button" class="icon-btn" id="btn-report" aria-label="تقرير شهري"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20V10M12 20V4M19 20v-7"/></svg></button>
-          <button type="button" class="icon-btn" id="btn-changes" aria-label="آخر التغييرات على الخريطة" hidden><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7.5V12l3 2"/></svg></button>
           <button type="button" class="icon-btn" id="btn-sync" aria-label="المزامنة والنسخ الاحتياطي"></button>
           <button type="button" class="icon-btn" id="btn-settings" aria-label="تعديل تقسيمة المخزن">
             <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>
@@ -937,7 +940,7 @@ body.viewer #btn-round { display: none !important; }
           <label for="m-name">اسمك في الأرشيف</label>
           <div class="row2 namerow"><input id="m-name" type="text" maxlength="24"><button type="button" class="btn small" id="m-savename">حفظ الاسم</button></div>
         </div>
-        <div class="field">
+        <div class="field" id="m-backup-wrap">
           <p class="lbl">نسخة احتياطية</p>
           <div class="row2">
             <button type="button" class="btn small" id="m-export">تصدير نسخة</button>
@@ -1023,7 +1026,7 @@ body.viewer #btn-round { display: none !important; }
   var SETUP_KEY = "wh-standalone-v1";
   var LOCAL_KEY = "warehouse-lots-v2";
   var FB_BASE = "https://www.gstatic.com/firebasejs/10.14.1/";
-  var APP_VERSION = "1.1";
+  var APP_VERSION = "1.2";
   var RULES = [
     "rules_version = '2';",
     "service cloud.firestore {",
@@ -1679,7 +1682,7 @@ body.viewer #btn-round { display: none !important; }
     $("m-dis-wrap").hidden = !cloud;
     $("m-rot-wrap").hidden = !cloud || viewer;
     $("m-name-wrap").hidden = viewer;
-    $("m-import").hidden = viewer;
+    $("m-backup-wrap").hidden = viewer;
     $("m-wipe-wrap").hidden = viewer;
     var pr = viewer ? null : readPending();
     $("m-pend").hidden = $("m-pend-cancel").hidden = $("m-pend-now").hidden = !(cloud && pr);
@@ -1776,6 +1779,7 @@ body.viewer #btn-round { display: none !important; }
       finish(s, "m-msg");
     });
     $("m-export").addEventListener("click", function () {
+      if (setup && setup.view) { msg("وضع القراءة فقط: التصدير غير متاح."); return; }
       if (!api) { msg("لم يكتمل تحميل التطبيق بعد. حاول بعد لحظات."); return; }
       msg("جارٍ التجهيز…");
       buildBackup().then(function (b) {
@@ -2560,8 +2564,8 @@ body.viewer #btn-round { display: none !important; }
     if (state.mode === "local") return { tone: "note", text: "ما تسجله محفوظ على هذا الجهاز فقط ولن يظهر على أجهزة أخرى. اربط المزامنة لمشاركته.", act: "open-sync", actLabel: "ربط المزامنة" };
     if (state.slow) return { tone: "warn", text: "تعذّر الوصول إلى البيانات المشتركة حاليًا. قد تكون الحالة المعروضة غير محدّثة." };
     if (state.canWrite === false) {
-      if (!state.loading && state.gotData && state.lots.size === 0) return { tone: "note", text: "وضع القراءة فقط. الخريطة فاضية حاليًا. لو متأكد إن فيه بيانات، اطلب من مسؤول المخزن رابط القراءة الحالي." };
-      return { tone: "note", text: "وضع القراءة فقط: الخريطة بتتحدّث تلقائيًا، وأي مرص بيتغيّر بيظهر بإطار ملوّن لحظتها. زر «آخر التغييرات» فوق بيعرض آخر ما اتسجّل. مفيش تعديل من هنا." };
+      if (!state.loading && state.gotData && state.lots.size === 0) return { tone: "note", text: "وضع القراءة فقط. الخريطة فاضية حاليًا. لو متأكد إن فيه بيانات، اطلب من مسؤول المخزن رابط القراءة الحالي.", act: "open-changes", actLabel: "آخر التغييرات" };
+      return { tone: "note", text: "وضع القراءة فقط: الخريطة بتتحدّث تلقائيًا، وأي مرص بيتغيّر بيظهر بإطار ملوّن لحظتها. مفيش تعديل ولا طباعة من هنا.", act: "open-changes", actLabel: "آخر التغييرات" };
     }
     if (!state.loading && hasExamples()) return { tone: "note", text: "هذه بيانات تجريبية لتوضيح الشكل. امسحها ثم سجّل المخزن.", act: "clear-examples", actLabel: "مسح البيانات التجريبية" };
     return null;
@@ -4450,6 +4454,7 @@ body.viewer #btn-round { display: none !important; }
   btnExport.addEventListener("click", exportExcel);
   elBanner.addEventListener("click", function (e) {
     var b = e.target.closest("[data-act]");
+    if (b && b.getAttribute("data-act") === "open-changes") { openDlg($("dlg-changes")); loadChanges(); return; }
     if (b && b.getAttribute("data-act") === "open-sync" && window.__standalone) { window.__standalone.openSync(); return; }
     if (!b || b.getAttribute("data-act") !== "clear-examples" || !store) return;
     if (b.getAttribute("data-armed") !== "1") { arm(b, "تأكيد المسح", "مسح البيانات التجريبية"); return; }
@@ -4496,7 +4501,6 @@ body.viewer #btn-round { display: none !important; }
       box.innerHTML = '<p class="arch-empty">تعذّر تحميل التغييرات. تأكد من الاتصال وحاول مرة أخرى.</p>';
     });
   }
-  $("btn-changes").addEventListener("click", function () { openDlg($("dlg-changes")); loadChanges(); });
   $("ch-refresh").addEventListener("click", loadChanges);
   $("ch-close").addEventListener("click", function () { closeDlg($("dlg-changes")); });
   $("dlg-changes").addEventListener("click", function (e) { if (e.target === $("dlg-changes")) closeDlg($("dlg-changes")); });
@@ -4506,7 +4510,10 @@ body.viewer #btn-round { display: none !important; }
     if (window.__standalone && window.__standalone.readOnly) {
       state.canWrite = false;
       document.body.classList.add("viewer");
-      $("btn-changes").hidden = false;
+      /* read-only device: the toolbar is hidden, its clicks are swallowed anyway, and nothing can be printed */
+      window.print = function () { toast("الطباعة غير متاحة في وضع القراءة فقط."); };
+      var tools = document.querySelector(".top-actions");
+      if (tools) tools.addEventListener("click", function (e) { e.stopPropagation(); e.preventDefault(); }, true);
     }
     render();
     var S = window.__standalone;
