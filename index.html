@@ -316,7 +316,8 @@ textarea { min-height: 84px; resize: vertical; }
 .hint[data-exp="s"] { color: var(--dead-fg); }
 .rep-list li[data-exp="s"] { border-color: var(--dead-line); background: var(--dead-bg); color: var(--dead-fg); }
 .rep-list li[data-exp="x"] { border-color: var(--live-line); background: var(--live-bg); color: var(--live-fg); }
-#f-expiry, #fm-days { background: var(--sunken); color: var(--ink); cursor: default; }
+#f-expiry, #fm-days, #fm-d { background: var(--sunken); color: var(--ink); cursor: default; }
+#fm-d { pointer-events: none; }
 input.dmy { direction: ltr; text-align: right; cursor: pointer; padding-left: 42px; background-repeat: no-repeat; background-position: left 12px center; background-size: 20px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='5' width='17' height='15' rx='2.5'/%3E%3Cpath d='M3.5 10h17M8 3v4M16 3v4'/%3E%3C/svg%3E") ; }
 input.dmy:disabled { cursor: default; background-image: none; }
 .cal-nav { display: flex; align-items: center; gap: 8px; margin: 12px 0 8px; }
@@ -499,6 +500,7 @@ details.steps ol > li { min-width: 0; }
 .chk input { width: 20px; height: 20px; margin: 2px 0 0; flex: none; }
 /* read-only (view link) mode: highlight of cells that just changed, and the recent-changes list */
 body.viewer .top-actions { display: none !important; }
+body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #cp-xl, body.viewer #fl-xl, body.viewer #rep-xl { display: none !important; }
 @media print {
   body.viewer #print-area { display: none !important; }
   body.viewer::after { display: block !important; position: static !important; inset: auto !important; border: 0 !important; content: "الطباعة غير متاحة في وضع القراءة فقط." !important; padding: 24px; font-size: 16px; font-weight: 700; color: #111; }
@@ -587,6 +589,10 @@ body.viewer .top-actions { display: none !important; }
         <div class="field">
           <label for="f-inspected">تاريخ الفحص</label>
           <input id="f-inspected" type="date">
+        </div>
+        <div class="field">
+          <label for="f-sacks">عدد الأجولة المفحوصة <span class="opt">(اختياري)</span></label>
+          <input id="f-sacks" type="number" inputmode="numeric" min="1" max="9999999" step="1">
         </div>
         <div class="field">
           <label for="f-label">رقم المرص أو اسمه <span class="opt">(مطلوب)</span></label>
@@ -737,7 +743,7 @@ body.viewer .top-actions { display: none !important; }
         <button type="button" class="icon-btn" id="fm-close" aria-label="إغلاق"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
       </div>
       <p class="hint" id="fm-lot"></p>
-      <div class="field"><label for="fm-d">تاريخ بدء التبخير</label><input id="fm-d" type="date"></div>
+      <div class="field"><label for="fm-d">تاريخ بدء التبخير · نفس تاريخ فحص المرص</label><input id="fm-d" type="date" readonly tabindex="-1" aria-readonly="true"></div>
       <div class="field"><label for="fm-mat">المادة / الطريقة</label><input id="fm-mat" type="text" maxlength="60" placeholder="مثال: فوسفين"></div>
       <div class="field"><label for="fm-dose">الجرعة</label><input id="fm-dose" type="text" maxlength="60" placeholder="كما في إجراءاتكم المعتمدة"></div>
       <div class="field"><label for="fm-days">مدة التعريض (يوم) · ثابتة، نفس مدة إغلاق الإجراء التصحيحي</label><input id="fm-days" type="number" inputmode="numeric" value="5" readonly tabindex="-1" aria-readonly="true"></div>
@@ -1158,6 +1164,7 @@ body.viewer .top-actions { display: none !important; }
   }
 
   /* ---------- cleaning data from files and from other devices ---------- */
+  function cleanSacks(v) { var n = typeof v === "string" && /^\d{1,7}$/.test(v.trim()) ? parseInt(v, 10) : v; return typeof n === "number" && isFinite(n) && n >= 1 && n <= 9999999 ? Math.round(n) : 0; }
   function cleanLotDoc(raw) {
     if (!raw || typeof raw !== "object") return null;
     var o = {};
@@ -1166,6 +1173,7 @@ body.viewer .top-actions { display: none !important; }
     if (typeof raw.status === "string" && STATUS[raw.status]) o.status = raw.status;
     if (typeof raw.inspected === "string" && ISO.test(raw.inspected)) o.inspected = raw.inspected;
     if (typeof raw.notes === "string" && raw.notes.trim()) o.notes = raw.notes.slice(0, 300);
+    if (cleanSacks(raw.sacks)) o.sacks = cleanSacks(raw.sacks);
     if (raw.example === true) o.example = true;
     return Object.keys(o).length ? o : null;
   }
@@ -1184,6 +1192,7 @@ body.viewer .top-actions { display: none !important; }
     if (typeof raw.i === "string" && ISO.test(raw.i)) e.i = raw.i;
     if (typeof raw.l === "string" && raw.l.trim()) e.l = raw.l.trim().slice(0, 24);
     if (typeof raw.n === "string" && raw.n.trim()) e.n = raw.n.slice(0, 300);
+    if (cleanSacks(raw.k)) e.k = cleanSacks(raw.k);
     return e;
   }
   function cleanLayout(raw) {
@@ -1894,7 +1903,7 @@ body.viewer .top-actions { display: none !important; }
     ready: ready,
     mode: setup ? setup.mode : "",
     person: setup ? setup.name : "",
-    save: function (req) { return saveFile(req.filename, req.data); },
+    save: function (req) { if (setup && setup.mode === "cloud" && setup.view) return Promise.reject({ code: "declined" }); return saveFile(req.filename, req.data); },
     cleanupOld: cleanupOld,
     readOnly: !!(setup && setup.mode === "cloud" && setup.view),
     cloudStore: function (sub) {
@@ -1992,6 +2001,7 @@ body.viewer .top-actions { display: none !important; }
     var m = /^(\d+)-(\d+)-(\d+)$/.exec(typeof key === "string" ? key : "");
     return m ? { pid: +m[1], r: +m[2], c: +m[3] } : null;
   }
+  function cleanSacks(v) { var n = typeof v === "string" && /^\d{1,7}$/.test(v.trim()) ? parseInt(v, 10) : v; return typeof n === "number" && isFinite(n) && n >= 1 && n <= 9999999 ? Math.round(n) : 0; }
   function normalizeLot(raw) {
     raw = raw && typeof raw === "object" ? raw : {};
     var s = raw.status;
@@ -2001,6 +2011,7 @@ body.viewer .top-actions { display: none !important; }
       status: s === "live" || s === "dead" || s === "clean" ? s : "",
       inspected: parseISO(raw.inspected) !== null ? raw.inspected : "",
       notes: typeof raw.notes === "string" ? raw.notes.slice(0, 300) : "",
+      sacks: cleanSacks(raw.sacks),
       example: raw.example === true
     };
   }
@@ -2089,11 +2100,12 @@ body.viewer .top-actions { display: none !important; }
     if (d.inspected && parseISO(d.inspected) === null) return "تاريخ الفحص غير صالح.";
     if (d.inspected && d.inspected > today) return "تاريخ الفحص لا يمكن أن يكون في المستقبل.";
     if (d.produced && d.inspected && d.inspected < d.produced) return "تاريخ الفحص قبل تاريخ الإنتاج.";
+    if (String(d.sacks || "").trim() && !/^[1-9]\d{0,6}$/.test(String(d.sacks).trim())) return "عدد الأجولة المفحوصة لازم يكون رقمًا صحيحًا أكبر من صفر.";
     return "";
   }
   function sameLot(a, b) {
     a = a || {}; b = b || {};
-    return ["label", "produced", "status", "inspected", "notes"].every(function (k) { return (a[k] || "") === (b[k] || ""); });
+    return ["label", "produced", "status", "inspected", "notes", "sacks"].every(function (k) { return String(a[k] || "") === String(b[k] || ""); });
   }
 
   /* archive entries: one per save or clear, kept in archive/<lot key> */
@@ -2107,6 +2119,7 @@ body.viewer .top-actions { display: none !important; }
     if (snap.inspected) e.i = snap.inspected;
     if (snap.label) e.l = snap.label;
     if (snap.notes) e.n = snap.notes;
+    if (cleanSacks(snap.sacks)) e.k = cleanSacks(snap.sacks);
     return e;
   }
   function normalizeEntry(raw) {
@@ -2121,7 +2134,8 @@ body.viewer .top-actions { display: none !important; }
       s: s === "live" || s === "dead" || s === "clean" ? s : "",
       i: parseISO(raw.i) !== null ? raw.i : "",
       l: typeof raw.l === "string" ? raw.l.slice(0, 24) : "",
-      n: typeof raw.n === "string" ? raw.n.slice(0, 300) : ""
+      n: typeof raw.n === "string" ? raw.n.slice(0, 300) : "",
+      k: cleanSacks(raw.k)
     };
   }
   function byAtDesc(a, b) { return a.at < b.at ? 1 : a.at > b.at ? -1 : 0; }
@@ -2139,6 +2153,7 @@ body.viewer .top-actions { display: none !important; }
       if (en.l) bits.push(en.l);
       if (en.p) bits.push("إنتاج " + fmtDate(en.p));
       if (en.i) bits.push("فحص " + fmtDate(en.i));
+      if (en.k) bits.push("أجولة مفحوصة " + en.k);
       if (en.n) bits.push(en.n);
       var who = en.by && names ? names.get(en.by) : "";
       if (who) bits.push("بواسطة " + who);
@@ -2389,7 +2404,7 @@ body.viewer .top-actions { display: none !important; }
       views: [{ rightToLeft: true, state: "frozen", ySplit: 1 }],
       properties: { tabColor: { argb: "FF1A5A2F" } }
     });
-    var heads = [["الجزء", 14], ["الصف", 8], ["العمود", 8], ["رقم / اسم المرص", 18], ["تاريخ الإنتاج", 15], ["الحالة", 14], ["تاريخ آخر فحص", 15], ["عمر المرص (يوم)", 15], ["ملاحظات", 40], ["سجلات الأرشيف", 15], ["تاريخ الانتهاء", 15], ["المتبقي للانتهاء (يوم)", 18]];
+    var heads = [["الجزء", 14], ["الصف", 8], ["العمود", 8], ["رقم / اسم المرص", 18], ["تاريخ الإنتاج", 15], ["الحالة", 14], ["تاريخ آخر فحص", 15], ["عمر المرص (يوم)", 15], ["ملاحظات", 40], ["سجلات الأرشيف", 15], ["تاريخ الانتهاء", 15], ["المتبقي للانتهاء (يوم)", 18], ["عدد الأجولة المفحوصة", 20]];
     heads.forEach(function (hd, i) { ls.getColumn(i + 1).width = hd[1]; xlHead(ls.getCell(1, i + 1), hd[0]); });
     ls.getRow(1).height = 30;
     var n = 1;
@@ -2400,7 +2415,7 @@ body.viewer .top-actions { display: none !important; }
           if (st2 === "empty") continue;
           n++;
           var arc = d.archive.get(k2);
-          var vals = [partTitle(pi), rr, cc, lot2.label || "", xlDate(lot2.produced), WORD[st2], xlDate(lot2.inspected), null, lot2.notes || "", arc ? arc.length : 0, xlDate(expOf(lot2.produced)), null];
+          var vals = [partTitle(pi), rr, cc, lot2.label || "", xlDate(lot2.produced), WORD[st2], xlDate(lot2.inspected), null, lot2.notes || "", arc ? arc.length : 0, xlDate(expOf(lot2.produced)), null, lot2.sacks || null];
           vals.forEach(function (v, i) {
             var cl = ls.getCell(n, i + 1);
             cl.value = v;
@@ -2409,6 +2424,7 @@ body.viewer .top-actions { display: none !important; }
           ls.getCell(n, 5).numFmt = "dd/mm/yyyy";
           ls.getCell(n, 7).numFmt = "dd/mm/yyyy";
           ls.getCell(n, 11).numFmt = "dd/mm/yyyy";
+          ls.getCell(n, 13).numFmt = "#,##0";
           var xe = expOf(lot2.produced);
           if (xe) {
             var left2 = daysBetween(d.today || todayISO(), xe), lc2 = ls.getCell(n, 12);
@@ -2433,7 +2449,7 @@ body.viewer .top-actions { display: none !important; }
       views: [{ rightToLeft: true, state: "frozen", ySplit: 1 }],
       properties: { tabColor: { argb: "FF6F4300" } }
     });
-    var aheads = [["التاريخ والوقت", 20], ["الجزء", 14], ["الصف", 8], ["العمود", 8], ["رقم / اسم المرص", 18], ["الحدث", 14], ["تاريخ الإنتاج", 15], ["الحالة", 14], ["تاريخ الفحص", 15], ["ملاحظات", 40], ["بواسطة", 22], ["تاريخ الانتهاء", 15]];
+    var aheads = [["التاريخ والوقت", 20], ["الجزء", 14], ["الصف", 8], ["العمود", 8], ["رقم / اسم المرص", 18], ["الحدث", 14], ["تاريخ الإنتاج", 15], ["الحالة", 14], ["تاريخ الفحص", 15], ["ملاحظات", 40], ["بواسطة", 22], ["تاريخ الانتهاء", 15], ["عدد الأجولة المفحوصة", 20]];
     aheads.forEach(function (hd, i) { as.getColumn(i + 1).width = hd[1]; xlHead(as.getCell(1, i + 1), hd[0]); });
     as.getRow(1).height = 30;
     var all = [];
@@ -2449,7 +2465,7 @@ body.viewer .top-actions { display: none !important; }
       var en = it.en, pIdx = -1;
       L.parts.forEach(function (p, i) { if (p.id === it.k.pid) pIdx = i; });
       var who = en.by ? (d.names.get(en.by) || "مستخدم") : "";
-      var vals3 = [xlDateTime(en.at), pIdx >= 0 ? partTitle(pIdx) : "جزء محذوف", it.k.r, it.k.c, en.l, en.t === "clear" ? "تفريغ الخلية" : "حفظ", xlDate(en.p), en.s ? WORD[en.s] : (en.t === "save" ? WORD.unchecked : ""), xlDate(en.i), en.n, who, xlDate(expOf(en.p))];
+      var vals3 = [xlDateTime(en.at), pIdx >= 0 ? partTitle(pIdx) : "جزء محذوف", it.k.r, it.k.c, en.l, en.t === "clear" ? "تفريغ الخلية" : "حفظ", xlDate(en.p), en.s ? WORD[en.s] : (en.t === "save" ? WORD.unchecked : ""), xlDate(en.i), en.n, who, xlDate(expOf(en.p)), en.k || ""];
       vals3.forEach(function (v, i) {
         var cl = as.getCell(m, i + 1);
         cl.value = v === "" ? null : v;
@@ -2459,6 +2475,7 @@ body.viewer .top-actions { display: none !important; }
       as.getCell(m, 7).numFmt = "dd/mm/yyyy";
       as.getCell(m, 9).numFmt = "dd/mm/yyyy";
       as.getCell(m, 12).numFmt = "dd/mm/yyyy";
+      as.getCell(m, 13).numFmt = "#,##0";
       if (en.s) {
         var sc3 = as.getCell(m, 8);
         sc3.fill = xlSolid(XL[en.s].fill);
@@ -2826,7 +2843,7 @@ body.viewer .top-actions { display: none !important; }
     };
   }
   /* read-only device: lots that change while the map is open get a coloured frame for a while, plus a short message */
-  function lotSig(l) { return l ? [l.label, l.produced, l.status, l.inspected, l.notes, l.example ? 1 : 0].join("|") : ""; }
+  function lotSig(l) { return l ? [l.label, l.produced, l.status, l.inspected, l.notes, l.sacks, l.example ? 1 : 0].join("|") : ""; }
   function posText(key) {
     var k = parseKey(key);
     return k ? partName(k.pid) + " · الصف " + k.r + " · العمود " + k.c : key;
@@ -2898,6 +2915,7 @@ body.viewer .top-actions { display: none !important; }
     if (en.l) bits.push("<span>المرص: " + esc(en.l) + "</span>");
     if (en.p) bits.push('<span>إنتاج <span class="num">' + fmtDate(en.p) + "</span></span>");
     if (en.i) bits.push('<span>فحص <span class="num">' + fmtDate(en.i) + "</span></span>");
+    if (en.k) bits.push('<span>أجولة مفحوصة <span class="num">' + en.k + "</span></span>");
     var who = en.by ? (names.get(en.by) || "مستخدم") : "";
     var clear = en.t === "clear";
     return '<li class="log-item"><div class="log-top"><span class="num">' + fmtDateTime(en.at) + '</span><span class="tag' + (clear ? " clear" : "") + '">' + (clear ? "تفريغ الخلية" : "حفظ") + "</span></div>" +
@@ -2939,13 +2957,14 @@ body.viewer .top-actions { display: none !important; }
     var l = state.lots.get(key) || null, today = todayISO();
     var exists = !!l && lotState(l) !== "empty", ro = state.canWrite === false;
     var pos = "الصف " + k.r + " · العمود " + k.c;
-    editing = { key: key, savedStatus: l ? l.status : "", touched: false, pending: null };
+    editing = { key: key, savedStatus: l ? l.status : "", touched: false, sacksTouched: false, pending: null };
     $("lot-title").textContent = l && l.label ? l.label : pos;
     $("lot-sub").textContent = partTitle(pi) + (l && l.label ? " · " + pos : "");
     $("f-produced").max = today;
     $("f-inspected").max = today;
     $("f-produced").value = l ? l.produced : "";
     $("f-inspected").value = l ? l.inspected : "";
+    $("f-sacks").value = l && l.sacks ? l.sacks : "";
     $("f-label").value = l ? l.label : "";
     $("f-notes").value = l ? l.notes : "";
     setStatus(l ? l.status : "");
@@ -2963,9 +2982,10 @@ body.viewer .top-actions { display: none !important; }
   }
   $("f-produced").addEventListener("input", paintAge);
   $("f-inspected").addEventListener("input", function () { if (editing) editing.touched = true; });
+  $("f-sacks").addEventListener("input", function () { if (editing) editing.sacksTouched = true; });
   $("seg").addEventListener("change", function () {
     var st = checkedStatus();
-    if (editing && st && st !== editing.savedStatus && !editing.touched) $("f-inspected").value = todayISO();
+    if (editing && st && st !== editing.savedStatus && !editing.touched) { $("f-inspected").value = todayISO(); if (!editing.sacksTouched) $("f-sacks").value = ""; }
   });
   $("arch-body").addEventListener("click", function (e) {
     if (e.target.closest("[data-arch-all]") && editing) loadArchive(editing.key, true);
@@ -2989,6 +3009,7 @@ body.viewer .top-actions { display: none !important; }
       produced: $("f-produced").value,
       status: checkedStatus(),
       inspected: $("f-inspected").value,
+      sacks: $("f-sacks").value.trim(),
       notes: $("f-notes").value.trim()
     };
     var err = validateLot(d);
@@ -2996,6 +3017,7 @@ body.viewer .top-actions { display: none !important; }
     if (d.status && !d.inspected) d.inspected = todayISO();
     var doc = {};
     ["label", "produced", "status", "inspected", "notes"].forEach(function (f) { if (d[f]) doc[f] = d[f]; });
+    if (d.sacks) doc.sacks = parseInt(d.sacks, 10);
     var nd = normalizeLot(doc), prev = state.lots.get(key) || null;
     if (prev && sameLot(prev, nd)) { closeDlg(dlgLot); toast("لا توجد تغييرات"); return; }
     var entry = makeEntry("save", nd, state.myId);
@@ -3416,7 +3438,7 @@ body.viewer .top-actions { display: none !important; }
     if (!editing) return;
     var k = parseKey(editing.key), lab = cleanTxt($("f-label").value, 24);
     $("fm-lot").textContent = (lab || "بدون اسم") + (k ? " — " + partName(k.pid) + " · صف " + k.r + " · عمود " + k.c : "");
-    $("fm-d").value = todayISO();
+    $("fm-d").value = $("f-inspected").value || todayISO();
     $("fm-days").value = CAPA_DAYS;
     $("fm-who").value = state.myId || "";
     $("fm-mat").value = "";
@@ -3426,7 +3448,8 @@ body.viewer .top-actions { display: none !important; }
     openDlg($("dlg-fum"));
   });
   $("fm-save").addEventListener("click", function () {
-    var d = $("fm-d").value, mat = cleanTxt($("fm-mat").value, 60), days = CAPA_DAYS, btn = $("fm-save");
+    var d = $("f-inspected").value || todayISO(), mat = cleanTxt($("fm-mat").value, 60), days = CAPA_DAYS, btn = $("fm-save");
+    $("fm-d").value = d;
     hideErr($("fm-err"));
     if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || parseISO(d) === null || d > todayISO()) { showErr($("fm-err"), "اختر تاريخًا صحيحًا لا يكون في المستقبل."); return; }
     if (!mat) { showErr($("fm-err"), "اكتب المادة أو الطريقة."); return; }
@@ -3797,10 +3820,11 @@ body.viewer .top-actions { display: none !important; }
         if (!old || en.at > old.en.at) best.set(id, { k: key, en: en });
       });
     });
-    var r = { ym: ym, total: 0, live: 0, dead: 0, clean: 0, parts: {}, lives: [], items: [] };
+    var r = { ym: ym, total: 0, live: 0, dead: 0, clean: 0, sacks: 0, parts: {}, lives: [], items: [] };
     best.forEach(function (it) {
-      var k = parseKey(it.k), pid = k ? k.pid : "?", pr = r.parts[pid] || (r.parts[pid] = { total: 0, live: 0, dead: 0, clean: 0 });
+      var k = parseKey(it.k), pid = k ? k.pid : "?", pr = r.parts[pid] || (r.parts[pid] = { total: 0, live: 0, dead: 0, clean: 0, sacks: 0 });
       r.total++; r[it.en.s]++; pr.total++; pr[it.en.s]++;
+      r.sacks += it.en.k || 0; pr.sacks += it.en.k || 0;
       r.items.push(it);
       if (it.en.s === "live") r.lives.push(it);
     });
@@ -3820,19 +3844,19 @@ body.viewer .top-actions { display: none !important; }
     var h = '<div class="rep-grid">' + [["الفحوصات", r.total, ""], ["سليم", r.clean, "clean"], ["نشاط ميت", r.dead, "dead"], ["نشاط حي", r.live, "live"]].map(function (c) {
       return '<div class="rep-box" data-k="' + c[2] + '"><b>' + c[1] + "</b><span>" + c[0] + "</span></div>";
     }).join("") + "</div>";
-    h += '<p class="rep-rate">نسبة الإصابة (حي + ميت): <b>' + pctText(r.live + r.dead, r.total) + "</b><br>نسبة النشاط الحي: <b>" + pctText(r.live, r.total) + "</b></p>";
+    h += '<p class="rep-rate">عدد الأجولة المفحوصة: <b class="num">' + r.sacks + "</b><br>نسبة الإصابة (حي + ميت): <b>"; h += '' + pctText(r.live + r.dead, r.total) + "</b><br>نسبة النشاط الحي: <b>" + pctText(r.live, r.total) + "</b></p>";
     h += '<h3 class="rep-h">اتجاه آخر 6 شهور</h3>' + trendSVG(repArchive, ym) + '<p class="fine">برتقالي: نسبة الإصابة (حي + ميت) · أحمر: النشاط الحي</p>';
     h += hotHTML(repArchive, false);
-    h += '<div class="rep-scroll"><table class="rep-tbl"><thead><tr><th>الجزء</th><th>فحوصات</th><th>حي</th><th>ميت</th><th>سليم</th><th>إصابة</th></tr></thead><tbody>';
+    h += '<div class="rep-scroll"><table class="rep-tbl"><thead><tr><th>الجزء</th><th>فحوصات</th><th>أجولة</th><th>حي</th><th>ميت</th><th>سليم</th><th>إصابة</th></tr></thead><tbody>';
     h += Object.keys(r.parts).map(function (pid) {
       var p = r.parts[pid];
-      return "<tr><td>" + esc(partName(pid)) + "</td><td>" + p.total + "</td><td>" + p.live + "</td><td>" + p.dead + "</td><td>" + p.clean + "</td><td>" + pctText(p.live + p.dead, p.total) + "</td></tr>";
+      return "<tr><td>" + esc(partName(pid)) + "</td><td>" + p.total + "</td><td>" + p.sacks + "</td><td>" + p.live + "</td><td>" + p.dead + "</td><td>" + p.clean + "</td><td>" + pctText(p.live + p.dead, p.total) + "</td></tr>";
     }).join("") + "</tbody></table></div>";
     if (r.lives.length) {
       h += '<h3 class="rep-h">مرصات بنشاط حي (' + r.lives.length + ")</h3>";
       h += '<ul class="rep-list">' + r.lives.slice(0, 30).map(function (it) {
         var k = parseKey(it.k);
-        return "<li><b>" + esc(it.en.l || "بدون اسم") + "</b> · " + esc(partName(k ? k.pid : "")) + (k ? " · صف " + k.r + " · عمود " + k.c : "") + " · فحص " + fmtDate(it.en.i) + (it.en.n ? "<br><span>" + esc(it.en.n) + "</span>" : "") + "</li>";
+        return "<li><b>" + esc(it.en.l || "بدون اسم") + "</b> · " + esc(partName(k ? k.pid : "")) + (k ? " · صف " + k.r + " · عمود " + k.c : "") + " · فحص " + fmtDate(it.en.i) + (it.en.k ? " · " + it.en.k + " جوال" : "") + (it.en.n ? "<br><span>" + esc(it.en.n) + "</span>" : "") + "</li>";
       }).join("") + "</ul>";
       if (r.lives.length > 30) h += '<p class="fine">والباقي في ملف الإكسل.</p>';
     }
@@ -3855,7 +3879,7 @@ body.viewer .top-actions { display: none !important; }
         vals.forEach(function (v, i) { var c = sh.getCell(row, i + 1); if (head) xlHead(c, v); else { c.value = v; xlBody(c, false, false); } });
       };
       var ws = wb.addWorksheet("ملخص الشهر", { views: [{ rightToLeft: true }] });
-      [26, 14, 10, 10, 10, 16].forEach(function (w, i) { ws.getColumn(i + 1).width = w; });
+      [26, 14, 10, 10, 10, 16, 14].forEach(function (w, i) { ws.getColumn(i + 1).width = w; });
       put(ws, 1, ["تقرير الفحص الشهري", r.ym.slice(5) + "/" + r.ym.slice(0, 4)], true);
       put(ws, 2, ["عدد الفحوصات", r.total]);
       put(ws, 3, ["سليم", r.clean]);
@@ -3863,13 +3887,16 @@ body.viewer .top-actions { display: none !important; }
       put(ws, 5, ["نشاط حي", r.live]);
       put(ws, 6, ["نسبة الإصابة (حي + ميت)", (r.live + r.dead) / r.total]);
       put(ws, 7, ["نسبة النشاط الحي", r.live / r.total]);
+      put(ws, 8, ["عدد الأجولة المفحوصة", r.sacks]);
+      ws.getCell(8, 2).numFmt = "#,##0";
       ws.getCell(6, 2).numFmt = "0.0%";
       ws.getCell(7, 2).numFmt = "0.0%";
-      put(ws, 9, ["الجزء", "الفحوصات", "حي", "ميت", "سليم", "نسبة الإصابة"], true);
+      put(ws, 9, ["الجزء", "الفحوصات", "حي", "ميت", "سليم", "نسبة الإصابة", "الأجولة المفحوصة"], true);
       Object.keys(r.parts).forEach(function (pid, i) {
         var p = r.parts[pid];
-        put(ws, 10 + i, [partName(pid), p.total, p.live, p.dead, p.clean, (p.live + p.dead) / p.total]);
+        put(ws, 10 + i, [partName(pid), p.total, p.live, p.dead, p.clean, (p.live + p.dead) / p.total, p.sacks]);
         ws.getCell(10 + i, 6).numFmt = "0.0%";
+        ws.getCell(10 + i, 7).numFmt = "#,##0";
       });
       var ntx = ($("rep-notes").value || "").trim();
       if (ntx) {
@@ -3881,15 +3908,16 @@ body.viewer .top-actions { display: none !important; }
         ws.getRow(nr + 1).height = Math.max(30, 15 * (ntx.split("\n").length + Math.floor(ntx.length / 70)));
       }
       var w2 = wb.addWorksheet("فحوصات الشهر", { views: [{ rightToLeft: true, state: "frozen", ySplit: 1 }] });
-      var heads = [["تاريخ الفحص", 15], ["الجزء", 14], ["الصف", 8], ["العمود", 8], ["رقم / اسم المرص", 18], ["تاريخ الإنتاج", 15], ["الحالة", 14], ["ملاحظات", 40], ["بواسطة", 16]];
+      var heads = [["تاريخ الفحص", 15], ["الجزء", 14], ["الصف", 8], ["العمود", 8], ["رقم / اسم المرص", 18], ["تاريخ الإنتاج", 15], ["الحالة", 14], ["ملاحظات", 40], ["بواسطة", 16], ["عدد الأجولة المفحوصة", 20]];
       heads.forEach(function (h, i) { w2.getColumn(i + 1).width = h[1]; xlHead(w2.getCell(1, i + 1), h[0]); });
       w2.getRow(1).height = 30;
       r.items.forEach(function (it, ri) {
         var en = it.en, k = parseKey(it.k), n = ri + 2;
-        var vals = [xlDate(en.i), partName(k ? k.pid : ""), k ? k.r : "", k ? k.c : "", en.l, xlDate(en.p), WORD[en.s], en.n, en.by ? (names.get(en.by) || "مستخدم") : ""];
+        var vals = [xlDate(en.i), partName(k ? k.pid : ""), k ? k.r : "", k ? k.c : "", en.l, xlDate(en.p), WORD[en.s], en.n, en.by ? (names.get(en.by) || "مستخدم") : "", en.k || ""];
         vals.forEach(function (v, i) { var c = w2.getCell(n, i + 1); c.value = v === "" ? null : v; xlBody(c, i === 7, i === 7); });
         w2.getCell(n, 1).numFmt = "dd/mm/yyyy";
         w2.getCell(n, 6).numFmt = "dd/mm/yyyy";
+        w2.getCell(n, 10).numFmt = "#,##0";
         var sc = w2.getCell(n, 7);
         sc.fill = xlSolid(XL[en.s].fill);
         sc.font = { name: XL_FONT, size: 11, bold: true, color: { argb: XL[en.s].font } };
@@ -4279,18 +4307,18 @@ body.viewer .top-actions { display: none !important; }
     var th = function (cells) { return "<tr>" + cells.map(function (c) { return "<th>" + c + "</th>"; }).join("") + "</tr>"; };
     var td = function (cells) { return "<tr>" + cells.map(function (c) { return "<td>" + c + "</td>"; }).join("") + "</tr>"; };
     var h = '<div class="pr-head">' + (logo ? '<img src="' + logo.src + '" alt="">' : "") + "<div><h1>تقرير الفحص الشهري لنشاط الحشرات</h1><p>المخزن: " + esc(wn) + " · الشهر: " + r.ym.slice(5) + "/" + r.ym.slice(0, 4) + " · تاريخ الإصدار: " + fmtDate(todayISO()) + "</p></div></div>";
-    h += '<h2>ملخص الشهر</h2><table class="pr-t">' + th(["عدد الفحوصات", "سليم", "نشاط ميت", "نشاط حي", "نسبة الإصابة (حي + ميت)", "نسبة النشاط الحي"]) + td([r.total, r.clean, r.dead, r.live, pctText(r.live + r.dead, r.total), pctText(r.live, r.total)]) + "</table>";
+    h += '<h2>ملخص الشهر</h2><table class="pr-t">' + th(["عدد الفحوصات", "عدد الأجولة المفحوصة", "سليم", "نشاط ميت", "نشاط حي", "نسبة الإصابة (حي + ميت)", "نسبة النشاط الحي"]) + td([r.total, r.sacks, r.clean, r.dead, r.live, pctText(r.live + r.dead, r.total), pctText(r.live, r.total)]) + "</table>";
     h += "<h2>اتجاه آخر 6 شهور</h2>" + trendSVG(repArchive, r.ym) + "<p>برتقالي: نسبة الإصابة (حي + ميت) · أحمر: النشاط الحي</p>";
     h += hotHTML(repArchive, true);
-    h += '<h2>حسب الجزء</h2><table class="pr-t">' + th(["الجزء", "الفحوصات", "حي", "ميت", "سليم", "نسبة الإصابة"]) + Object.keys(r.parts).map(function (pid) {
+    h += '<h2>حسب الجزء</h2><table class="pr-t">' + th(["الجزء", "الفحوصات", "الأجولة المفحوصة", "حي", "ميت", "سليم", "نسبة الإصابة"]) + Object.keys(r.parts).map(function (pid) {
       var p = r.parts[pid];
-      return td([esc(partName(pid)), p.total, p.live, p.dead, p.clean, pctText(p.live + p.dead, p.total)]);
+      return td([esc(partName(pid)), p.total, p.sacks, p.live, p.dead, p.clean, pctText(p.live + p.dead, p.total)]);
     }).join("") + "</table>";
     h += "<h2>مرصات بنشاط حي (" + r.lives.length + ")</h2>";
     if (r.lives.length) {
-      h += '<table class="pr-t">' + th(["#", "المرص", "الجزء", "الصف", "العمود", "تاريخ الفحص", "ملاحظات"]) + r.lives.slice(0, 200).map(function (it, i) {
+      h += '<table class="pr-t">' + th(["#", "المرص", "الجزء", "الصف", "العمود", "تاريخ الفحص", "عدد الأجولة", "ملاحظات"]) + r.lives.slice(0, 200).map(function (it, i) {
         var k = parseKey(it.k);
-        return td([i + 1, esc(it.en.l || "بدون اسم"), esc(partName(k ? k.pid : "")), k ? k.r : "", k ? k.c : "", fmtDate(it.en.i), esc(it.en.n)]);
+        return td([i + 1, esc(it.en.l || "بدون اسم"), esc(partName(k ? k.pid : "")), k ? k.r : "", k ? k.c : "", fmtDate(it.en.i), it.en.k || "—", esc(it.en.n)]);
       }).join("") + "</table>";
     } else h += "<p>لا توجد مرصات بنشاط حي في هذا الشهر.</p>";
     h += expSectionHTML(true);
@@ -4353,12 +4381,12 @@ body.viewer .top-actions { display: none !important; }
         wb.creator = "نظام الجودة";
         wb.created = new Date();
         var ws = wb.addWorksheet("أرشيف الخلية", { views: [{ rightToLeft: true, state: "frozen", ySplit: 1 }] });
-        var heads = [["التاريخ والوقت", 20], ["الحدث", 14], ["رقم / اسم المرص", 18], ["تاريخ الإنتاج", 15], ["الحالة", 14], ["تاريخ الفحص", 15], ["ملاحظات", 40], ["بواسطة", 16], ["تاريخ الانتهاء", 15]];
+        var heads = [["التاريخ والوقت", 20], ["الحدث", 14], ["رقم / اسم المرص", 18], ["تاريخ الإنتاج", 15], ["الحالة", 14], ["تاريخ الفحص", 15], ["ملاحظات", 40], ["بواسطة", 16], ["تاريخ الانتهاء", 15], ["عدد الأجولة المفحوصة", 20]];
         heads.forEach(function (h, i) { ws.getColumn(i + 1).width = h[1]; xlHead(ws.getCell(1, i + 1), h[0]); });
         ws.getRow(1).height = 30;
         rows.forEach(function (en, ri) {
           var n = ri + 2, who = en.by ? (names.get(en.by) || "مستخدم") : "";
-          var vals = [xlDateTime(en.at), en.t === "clear" ? "تفريغ الخلية" : "حفظ", en.l, xlDate(en.p), en.s ? WORD[en.s] : (en.t === "save" ? WORD.unchecked : ""), xlDate(en.i), en.n, who, xlDate(expOf(en.p))];
+          var vals = [xlDateTime(en.at), en.t === "clear" ? "تفريغ الخلية" : "حفظ", en.l, xlDate(en.p), en.s ? WORD[en.s] : (en.t === "save" ? WORD.unchecked : ""), xlDate(en.i), en.n, who, xlDate(expOf(en.p)), en.k || ""];
           vals.forEach(function (v, i) {
             var cl = ws.getCell(n, i + 1);
             cl.value = v === "" ? null : v;
@@ -4368,6 +4396,7 @@ body.viewer .top-actions { display: none !important; }
           ws.getCell(n, 4).numFmt = "dd/mm/yyyy";
           ws.getCell(n, 6).numFmt = "dd/mm/yyyy";
           ws.getCell(n, 9).numFmt = "dd/mm/yyyy";
+          ws.getCell(n, 10).numFmt = "#,##0";
           if (en.s) {
             var sc = ws.getCell(n, 5);
             sc.fill = xlSolid(XL[en.s].fill);
@@ -4520,8 +4549,8 @@ body.viewer .top-actions { display: none !important; }
     try { await S.ready; } catch (e) { /* never rejects */ }
     state.myId = S.person || "";
     userCap = { profiles: function (ids) { var o = {}; ids.forEach(function (id) { o[id] = { name: id }; }); return Promise.resolve(o); } };
-    downloadsCap = { save: S.save };
-    btnExport.hidden = false;
+    downloadsCap = S.readOnly ? null : { save: S.save };
+    btnExport.hidden = !!S.readOnly;
     if (S.mode === "cloud") { state.mode = "db"; store = S.cloudStore(whActive); }
     else { state.mode = "local"; store = makeLocalStore(whActive); }
     S.bind({ snapshot: function () { return { layout: state.layout, lots: state.lots }; }, store: store });
