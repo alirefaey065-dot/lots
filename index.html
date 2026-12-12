@@ -964,11 +964,6 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
         <button type="button" class="btn small" id="m-pend-cancel" hidden>إلغاء الحذف المجدول</button>
         <button type="button" class="btn small danger" id="m-pend-now" data-armed="0" hidden>حذف المساحة القديمة الآن</button>
       </div>
-        <div class="field" id="m-capa-wrap" hidden>
-          <button type="button" class="btn small danger" id="m-capa-clear">مسح بيانات الإجراءات التصحيحية القديمة</button>
-          <p class="hint">يمسح الإجراءات التصحيحية المسجّلة قبل كده في المخزن المفتوح فقط (وقرارات الإفراج المرتبطة بيها). مفيش أي شاشة بتعرضها دلوقتي، والمسح نهائي ومينفعش التراجع عنه.</p>
-          <p class="err" id="m-capa-msg" role="alert" hidden></p>
-        </div>
         <div class="field" id="m-wipe-wrap">
           <p class="lbl">حذف كل البيانات</p>
           <button type="button" class="btn small danger" id="m-wipe">حذف كل بيانات المخزن والبدء من الصفر</button>
@@ -1845,7 +1840,6 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
     $("m-name-wrap").hidden = viewer;
     $("m-backup-wrap").hidden = viewer;
     $("m-wipe-wrap").hidden = viewer;
-    $("m-capa-wrap").hidden = viewer;
     var pr = owner ? readPending() : null;
     $("m-pend").hidden = $("m-pend-cancel").hidden = $("m-pend-now").hidden = !(cloud && pr);
     if (cloud && pr) $("m-pend").textContent = pr.at > Date.now() ? "حذف المساحة القديمة مجدول بعد " + Math.ceil((pr.at - Date.now()) / 86400000) + " يوم من الجهاز ده." : "حذف المساحة القديمة هيتنفذ أول ما تفتح البرنامج على الجهاز ده.";
@@ -4309,31 +4303,6 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
   new MutationObserver(paintExpCells).observe(elBoard, { childList: true, subtree: true });
   paintExpCells();
 
-  /* one-time cleanup of the old corrective-action records (the screens were removed) */
-  var capaClearBusy = false, capaClearT = 0;
-  $("m-capa-clear").addEventListener("click", function () {
-    var btn = this, er = $("m-capa-msg");
-    hideErr(er);
-    if (!store || !store.listCapa || !store.deleteCapa || state.canWrite === false) { showErr(er, "غير متاح الآن."); return; }
-    if (capaClearBusy) return;
-    if (btn.getAttribute("data-armed") !== "1") {
-      btn.setAttribute("data-armed", "1");
-      btn.textContent = "تأكيد المسح النهائي";
-      clearTimeout(capaClearT);
-      capaClearT = setTimeout(function () { btn.setAttribute("data-armed", "0"); btn.textContent = "مسح بيانات الإجراءات التصحيحية القديمة"; }, 6000);
-      return;
-    }
-    clearTimeout(capaClearT);
-    capaClearBusy = true;
-    btn.disabled = true;
-    store.listCapa().then(function (list) {
-      return list.reduce(function (p, r) { return p.then(function () { return store.deleteCapa(r.id); }); }, Promise.resolve()).then(function () { return list.length; });
-    }).then(function (n) {
-      toast(n ? "تم مسح " + n + " إجراء تصحيحي قديم" : "مفيش إجراءات تصحيحية قديمة للمسح");
-    }, function (ex) { showErr(er, writeError(ex)); }).then(function () {
-      capaClearBusy = false; btn.disabled = false; btn.setAttribute("data-armed", "0"); btn.textContent = "مسح بيانات الإجراءات التصحيحية القديمة";
-    });
-  });
   /* wipe all data of the current warehouse (typed confirmation), then reload to a clean start */
   $("m-wipe").addEventListener("click", function () {
     var er = $("m-wipe-err"), btn = $("m-wipe");
