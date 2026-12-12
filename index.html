@@ -259,7 +259,7 @@ textarea { min-height: 84px; resize: vertical; }
 .hint { margin: 6px 0 0; min-height: 1.4em; font-size: 13px; color: var(--muted); }
 .err { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--live-bg); color: var(--live-fg); font-size: 14px; font-weight: 600; }
 
-.seg { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .seg-opt { position: relative; display: block; min-width: 0; }
 .seg-opt input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .seg-face {
@@ -948,7 +948,7 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #cp-xl, body.view
             <button type="button" class="btn small" id="m-vcopy">نسخ الرابط</button>
             <button type="button" class="btn small" id="m-vsharebtn">مشاركة</button>
           </div>
-          <p class="fine">اللي معاه الرابط ده بيشوف الخريطة وآخر التغييرات لحظة بلحظة، ومش بيقدر يعدّل أو يمسح حاجة من داخل البرنامج. المنع ده من داخل البرنامج نفسه، فابعته لناس تثق فيهم.</p>
+          <p class="fine">اللي معاه الرابط ده بيشوف الخريطة وآخر التغييرات لحظة بلحظة، ومش بيقدر يعدّل أو يمسح حاجة من داخل البرنامج. في المخزن المؤمَّن المنع بيتنفّذ من Firebase نفسه حتى لو حد عدّل في الصفحة. وفي المخزن غير المؤمَّن المنع من داخل البرنامج بس، فابعته لناس تثق فيهم.</p>
         </div>
         <div class="actions" id="m-local" hidden>
           <button type="button" class="btn primary" id="m-connect">ربط مزامنة بين الأجهزة</button>
@@ -970,6 +970,11 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #cp-xl, body.view
         <div class="field" id="m-dis-wrap" hidden>
           <button type="button" class="btn small danger" id="m-disconnect" data-armed="0">فصل المزامنة</button>
           <p class="hint">بعد الفصل يعود التطبيق إلى وضع الجهاز الواحد، وتبقى بيانات المخزن محفوظة في السحابة.</p>
+      </div>
+      <div class="field" id="m-sec-wrap" hidden>
+        <p class="lbl">تأمين المخزن</p>
+        <button type="button" class="btn small" id="m-secure" data-armed="0">تأمين المخزن بتسجيل الدخول</button>
+        <p class="hint">المخزن ده حاليًا مفتوح: أي حد معاه الرابط يقدر يكتب فيه، وزر «قراءة فقط» بيتحكم فيه البرنامج بس. التأمين بيعمل رابط تعديل ورابط قراءة بمفتاحين مختلفين، وقواعد Firebase بتمنع أي حد معاه رابط القراءة من الكتابة. بعد التأمين الروابط القديمة بتبطل، وكل جهاز لازم ينضم من الروابط الجديدة. لازم تفعّل تسجيل الدخول المجهول وتنشر القواعد الجديدة (موجودة في خطوات الربط).</p>
       </div>
       <div class="field" id="m-rot-wrap">
         <label for="m-rot-del">المساحة القديمة بعد النقل</label>
@@ -1000,7 +1005,8 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #cp-xl, body.view
           <ol>
             <li>افتح <span class="ltr">console.firebase.google.com</span> وسجّل الدخول بحساب Google، ثم اضغط <span class="ltr">Create a project</span>، واكتب أي اسم، وأوقف <span class="ltr">Google Analytics</span>.</li>
             <li>من القائمة اختر <span class="ltr">Build ← Firestore Database ← Create database</span>، واختر أقرب منطقة، ثم اختر <span class="ltr">Start in production mode</span> وأكمل حتى ينتهي الإنشاء.</li>
-            <li>افتح تبويب <span class="ltr">Rules</span>، وامسح المكتوب، والصق القواعد التالية ثم اضغط <span class="ltr">Publish</span>:
+            <li>من القائمة اختر <span class="ltr">Build ← Authentication ← Get started ← Sign-in method</span>، واضغط <span class="ltr">Anonymous</span>، وفعّله (<span class="ltr">Enable</span>) ثم <span class="ltr">Save</span>.</li>
+            <li>افتح تبويب <span class="ltr">Rules</span> (من Firestore Database)، وامسح المكتوب، والصق القواعد التالية ثم اضغط <span class="ltr">Publish</span>:
               <pre class="rules" id="rules-pre"></pre>
               <button type="button" class="btn small" id="c-copyrules">نسخ القواعد</button></li>
             <li>اضغط ⚙ <span class="ltr">Project settings ← General ← Your apps</span>، واختر أيقونة الويب <span class="ltr">&lt;/&gt;</span>، واكتب أي اسم، ثم <span class="ltr">Register app</span> (لا تفعّل Hosting).</li>
@@ -1049,8 +1055,39 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #cp-xl, body.view
     "rules_version = '2';",
     "service cloud.firestore {",
     "  match /databases/{database}/documents {",
-    "    match /warehouses/{wid}/{document=**} {",
-    "      allow read, write: if wid.size() >= 20;",
+    "    function baseId(wid) { return wid.split('-')[0]; }",
+    "    function keysRef(wid) { return /databases/$(database)/documents/warehouses/$(baseId(wid))/acl/keys; }",
+    "    function myRef(wid) { return /databases/$(database)/documents/warehouses/$(baseId(wid))/acl/$('u_' + request.auth.uid); }",
+    "    function secured(wid) { return exists(keysRef(wid)); }",
+    "    function isEditor(wid) {",
+    "      return request.auth != null && secured(wid) && exists(myRef(wid))",
+    "        && get(myRef(wid)).data.role == 'edit'",
+    "        && get(myRef(wid)).data.key == get(keysRef(wid)).data.ek;",
+    "    }",
+    "    function isViewer(wid) {",
+    "      return isEditor(wid) || (request.auth != null && secured(wid) && exists(myRef(wid))",
+    "        && get(myRef(wid)).data.role == 'view'",
+    "        && get(myRef(wid)).data.key == get(keysRef(wid)).data.vk);",
+    "    }",
+    "    match /warehouses/{wid}/acl/keys {",
+    "      allow read, delete: if isEditor(wid);",
+    "      allow create: if request.auth != null && !secured(wid)",
+    "        && request.resource.data.keys().hasOnly(['ek', 'vk'])",
+    "        && request.resource.data.ek is string && request.resource.data.vk is string",
+    "        && request.resource.data.ek.size() >= 24 && request.resource.data.vk.size() >= 24",
+    "        && request.resource.data.ek != request.resource.data.vk;",
+    "    }",
+    "    match /warehouses/{wid}/acl/{doc} {",
+    "      allow read: if request.auth != null && (doc == 'u_' + request.auth.uid || isEditor(wid));",
+    "      allow create, update: if request.auth != null && doc == 'u_' + request.auth.uid && secured(wid)",
+    "        && request.resource.data.keys().hasOnly(['role', 'key'])",
+    "        && ((request.resource.data.role == 'edit' && request.resource.data.key == get(keysRef(wid)).data.ek)",
+    "         || (request.resource.data.role == 'view' && request.resource.data.key == get(keysRef(wid)).data.vk));",
+    "      allow delete: if request.auth != null && (doc == 'u_' + request.auth.uid || isEditor(wid));",
+    "    }",
+    "    match /warehouses/{wid}/{col}/{id} {",
+    "      allow read: if col != 'acl' && (!secured(wid) || isViewer(wid));",
+    "      allow write: if col != 'acl' && (!secured(wid) || isEditor(wid));",
     "    }",
     "  }",
     "}"
@@ -1117,6 +1154,7 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #cp-xl, body.view
   }
 
   function validKey(k) { return typeof k === "string" && /^[a-z0-9]{20,64}$/.test(k); }
+  function validSecret(k) { return typeof k === "string" && /^[a-z0-9]{24,64}$/.test(k); }
   function cleanCfg(c) {
     if (!c || typeof c !== "object") return null;
     var out = {};
@@ -1139,6 +1177,8 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #cp-xl, body.view
         if (cfg && validKey(o.key)) {
           var rs = { mode: "cloud", name: name, cfg: cfg, key: o.key };
           if (o.view === true) rs.view = true; /* read-only device: can look, can never write */
+          if (validSecret(o.ek)) rs.ek = o.ek; /* edit secret: only on editor devices */
+          if (validSecret(o.vk)) rs.vk = o.vk; /* view secret */
           return rs;
         }
       }
@@ -1169,7 +1209,8 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #cp-xl, body.view
   /* edit link: {c, k}. Read-only link: the same plus m:"v" (the app then refuses every write on that device). */
   function makeShareLink(s, view) {
     var o = { c: s.cfg, k: s.key };
-    if (view) o.m = "v";
+    if (view) { o.m = "v"; if (validSecret(s.vk)) o.w = s.vk; }
+    else { if (validSecret(s.ek)) o.e = s.ek; if (validSecret(s.vk)) o.w = s.vk; }
     return location.origin + location.pathname + "#s=" + b64enc(JSON.stringify(o));
   }
   function parseShare(text) {
@@ -1178,7 +1219,7 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #cp-xl, body.view
     if (!tok) return null;
     try {
       var o = JSON.parse(b64dec(tok)), cfg = cleanCfg(o && o.c);
-      if (cfg && validKey(o.k)) return { cfg: cfg, key: o.k, view: o.m === "v" };
+      if (cfg && validKey(o.k)) return { cfg: cfg, key: o.k, view: o.m === "v", ek: validSecret(o.e) ? o.e : "", vk: validSecret(o.w) ? o.w : "" };
     } catch (e) { /* not a share link */ }
     return null;
   }
@@ -1339,14 +1380,14 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #cp-xl, body.view
   var fbPromise = null;
   function loadFirebase() {
     if (!fbPromise) {
-      fbPromise = Promise.all([import(FB_BASE + "firebase-app.js"), import(FB_BASE + "firebase-firestore.js")]).then(function (r) {
-        return { A: r[0], F: r[1] };
+      fbPromise = Promise.all([import(FB_BASE + "firebase-app.js"), import(FB_BASE + "firebase-firestore.js"), import(FB_BASE + "firebase-auth.js").then(null, function () { return null; })]).then(function (r) {
+        return { A: r[0], F: r[1], AU: r[2] };
       }, function (e) { fbPromise = null; throw e; });
     }
     return fbPromise;
   }
   var dbCache = {};
-  function openDb(cfg) {
+  function openDbRaw(cfg) {
     var name = "wh-" + cfg.projectId;
     if (!dbCache[name]) {
       dbCache[name] = loadFirebase().then(function (m) {
@@ -1358,10 +1399,64 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #cp-xl, body.view
             experimentalAutoDetectLongPolling: true
           });
         } catch (e) { db = m.F.getFirestore(app); }
-        return { F: m.F, db: db };
+        var auth = null;
+        if (m.AU) { try { auth = m.AU.getAuth(app); } catch (e) { auth = null; } }
+        return { F: m.F, db: db, auth: auth, AU: m.AU };
       }).then(null, function (e) { delete dbCache[name]; throw e; });
     }
     return dbCache[name];
+  }
+
+  /* ---------- sign-in + access: every device signs in anonymously and proves it holds the edit or view secret ----------
+     Firestore rules (see RULES) then let only holders of the right secret read or write. A workspace without
+     warehouses/<key>/acl/keys is "open" (the old behaviour) until an editor secures it. */
+  var access = null, accessMemo = {};
+  function setAccess(key, role, secret) { access = validSecret(secret) ? { key: key, role: role, secret: secret } : null; }
+  function signIn(x, strict) {
+    if (!x.auth || !x.AU) return strict ? Promise.reject({ code: "auth_unavailable" }) : Promise.resolve(null);
+    var ready = x.auth.authStateReady ? x.auth.authStateReady() : Promise.resolve();
+    return ready.then(function () {
+      if (x.auth.currentUser) return x.auth.currentUser;
+      return withTimeout(x.AU.signInAnonymously(x.auth), 15000).then(function (c) { return c.user; });
+    }).then(null, function (e) { if (strict) throw e; return null; });
+  }
+  function ensureAccess(x, cfg) {
+    var a = access, tag = cfg.projectId + "|" + (a ? a.key + a.role + a.secret : "none");
+    if (accessMemo[tag]) return accessMemo[tag];
+    var pr = signIn(x, false).then(function (user) {
+      if (!user || !a) return;
+      var r = x.F.doc(x.db, "warehouses", a.key, "acl", "u_" + user.uid);
+      return withTimeout(x.F.getDoc(r), 12000).then(function (sn) {
+        var d = sn.exists() ? sn.data() : null;
+        if (d && d.role === a.role && d.key === a.secret) return;
+        return withTimeout(x.F.setDoc(r, { role: a.role, key: a.secret }), 12000);
+      });
+    }).then(function () { /* ready */ }, function () { setTimeout(function () { delete accessMemo[tag]; }, 60000); });
+    accessMemo[tag] = pr;
+    return pr;
+  }
+  function openDb(cfg) { return openDbRaw(cfg).then(function (x) { return ensureAccess(x, cfg).then(function () { return x; }); }); }
+  /* joining with a link that carries a secret: sign in and register this device (rules check the secret) */
+  function joinAccess(cfg, key, role, secret) {
+    return openDbRaw(cfg).then(function (x) {
+      return signIn(x, true).then(function (user) {
+        return withTimeout(x.F.setDoc(x.F.doc(x.db, "warehouses", key, "acl", "u_" + user.uid), { role: role, key: secret }), 20000);
+      });
+    }).then(function () { setAccess(key, role, secret); }, function (e) {
+      if (e && e.code === "permission-denied") throw { code: "bad_link" };
+      throw e;
+    });
+  }
+  /* make a workspace secured: new random edit/view secrets, and this device becomes its first editor */
+  function createSecure(cfg, key) {
+    var ek = genKey(), vk = genKey();
+    return openDbRaw(cfg).then(function (x) {
+      return signIn(x, true).then(function (user) {
+        return withTimeout(x.F.setDoc(x.F.doc(x.db, "warehouses", key, "acl", "keys"), { ek: ek, vk: vk }), 20000).then(function () {
+          return withTimeout(x.F.setDoc(x.F.doc(x.db, "warehouses", key, "acl", "u_" + user.uid), { role: "edit", key: ek }), 20000);
+        });
+      });
+    }).then(function () { setAccess(key, "edit", ek); return { ek: ek, vk: vk }; });
   }
   var toastT = 0;
   function toast(msg) {
@@ -1605,6 +1700,8 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #cp-xl, body.view
   }
   function diagnose(e, read) {
     var c = String((e && (e.code || e.name)) || ""), m = String((e && e.message) || "");
+    if (c === "auth_unavailable" || (/^auth\//.test(c) && !/network|timeout/.test(c))) return "تسجيل الدخول المجهول مش مفعّل في مشروع Firebase. افتح Authentication ثم Sign-in method ثم Anonymous، فعّله واضغط Save، وجرّب تاني.";
+    if (c === "bad_link") return "الرابط ده قديم أو اتغيّر، أو المخزن اتأمّن برابط جديد. اطلب رابطًا جديدًا من مسؤول المخزن.";
     if (/permission/i.test(c) || /permission/i.test(m)) return read ? "رفض Firebase القراءة. تأكد إن الرابط صحيح وإنه وصلك كاملًا، وإن قواعد Firestore منشورة (Publish)." : "رفض Firebase الكتابة. افتح Firestore ثم تبويب Rules والصق القواعد الموجودة في الخطوات، ثم اضغط Publish.";
     if (c === "not-found" || c === "failed-precondition" || /does not exist/i.test(m)) return "قاعدة بيانات Firestore غير جاهزة. أنشئها من Build ثم Firestore Database ثم Create database، وأعد المحاولة.";
     if (c === "invalid-argument" || /api.?key/i.test(m)) return "إعدادات Firebase غير صحيحة. انسخها من جديد من Project settings.";
@@ -1615,6 +1712,7 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #cp-xl, body.view
 
   /* ---------- dialog ---------- */
   var setup = readSetup(), share = parseShare(location.hash), readyResolve = function () {};
+  if (setup && setup.mode === "cloud") setAccess(setup.key, setup.view ? "view" : "edit", setup.view ? setup.vk : setup.ek);
   var pendingName = "", locked = !setup, dlg = null, backTo = "v-main";
   var VIEWS = ["v-welcome", "v-main", "v-connect", "v-join"];
   var TITLES = { "v-welcome": "مرحبًا بك", "v-main": "المزامنة والنسخ الاحتياطي", "v-connect": "ربط مزامنة بين الأجهزة", "v-join": "الانضمام برابط المشاركة" };
@@ -1716,7 +1814,7 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #cp-xl, body.view
         return ids.slice().reverse().reduce(function (p, id) {
           return p.then(function () { return COLS_DEL.reduce(function (q, c) { return q.then(function () { return delCol(wsPath(key, id), c); }); }, Promise.resolve()); });
         }, Promise.resolve());
-      });
+      }).then(function () { return delCol(wsPath(key, "1"), "acl").then(null, function () { /* best effort */ }); });
     });
   }
   function readPending() {
@@ -1740,13 +1838,14 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #cp-xl, body.view
     $("m-status").textContent = viewer
       ? "متصل بمخزن سحابي بوضع القراءة فقط (مشروع " + setup.cfg.projectId + "). بتتابع الخريطة وآخر التغييرات لحظة بلحظة، ومش هتقدر تعدّل حاجة."
       : cloud
-        ? "متصل بمخزن سحابي (مشروع " + setup.cfg.projectId + "). ما تسجله يظهر على كل الأجهزة المرتبطة."
+        ? "متصل بمخزن سحابي (مشروع " + setup.cfg.projectId + ")" + (setup.ek ? " · مؤمَّن بتسجيل الدخول" : " · غير مؤمَّن") + ". ما تسجله يظهر على كل الأجهزة المرتبطة."
         : "وضع الجهاز الواحد: البيانات محفوظة على هذا الجهاز فقط.";
     $("m-share").hidden = !cloud || viewer;
     $("m-vshare").hidden = !cloud || viewer;
     $("m-local").hidden = cloud;
     $("m-dis-wrap").hidden = !cloud;
     $("m-rot-wrap").hidden = !cloud || viewer;
+    $("m-sec-wrap").hidden = !cloud || viewer || !!setup.ek;
     $("m-name-wrap").hidden = viewer;
     $("m-backup-wrap").hidden = viewer;
     $("m-wipe-wrap").hidden = viewer;
@@ -1781,11 +1880,14 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #cp-xl, body.view
   function joinWith(sh, name, errId, btn) {
     if (btn) busy(btn, true, "جارٍ الاتصال…");
     /* a read-only link is tested with a read; it must never write anything */
-    (sh.view ? testCloudRead(sh.cfg, sh.key) : testCloud(sh.cfg, sh.key)).then(function () {
+    var sec = sh.view ? sh.vk : sh.ek;
+    (sec ? joinAccess(sh.cfg, sh.key, sh.view ? "view" : "edit", sec) : Promise.resolve()).then(function () {
+      return sh.view ? testCloudRead(sh.cfg, sh.key) : testCloud(sh.cfg, sh.key);
+    }).then(function () {
       return sh.view ? null : claimName(sh.cfg, sh.key, name, setup && setup.mode === "cloud" && setup.key === sh.key ? setup.name : "");
     }).then(function () {
       var s = { mode: "cloud", name: name, cfg: sh.cfg, key: sh.key };
-      if (sh.view) s.view = true;
+      if (sh.view) { s.view = true; if (sh.vk) s.vk = sh.vk; } else { if (sh.ek) s.ek = sh.ek; if (sh.vk) s.vk = sh.vk; }
       finish(s, errId);
     }, function (e) {
       if (btn) busy(btn, false);
@@ -1843,7 +1945,7 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #cp-xl, body.view
       if (!n) { msg("اكتب اسمك أولًا."); return; }
       if (n === setup.name) { msg("الاسم كما هو."); return; }
       var s = { mode: setup.mode, name: n };
-      if (setup.mode === "cloud") { s.cfg = setup.cfg; s.key = setup.key; if (setup.view) s.view = true; }
+      if (setup.mode === "cloud") { s.cfg = setup.cfg; s.key = setup.key; if (setup.view) s.view = true; if (setup.ek) s.ek = setup.ek; if (setup.vk) s.vk = setup.vk; }
       if (setup.mode === "cloud" && !setup.view) {
         msg("جارٍ التحقق من الاسم…");
         claimName(setup.cfg, setup.key, n, setup.name).then(function () { finish(s, "m-msg"); }, function (e) {
@@ -1900,7 +2002,10 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #cp-xl, body.view
       b.disabled = true;
       var oldKey = setup.key, newKey = genKey(), mode = parseInt($("m-rot-del").value, 10), cfg = setup.cfg;
       msg("جارٍ نسخ البيانات للرابط الجديد…");
+      var newSecrets = null;
       rotateWorkspace(cfg, oldKey, newKey, function (n) { msg("جارٍ نسخ البيانات… (" + n + " عنصر)"); }).then(function (ids) {
+        return (setup.ek ? createSecure(cfg, newKey) : Promise.resolve(null)).then(function (k) { newSecrets = k; return ids; });
+      }).then(function (ids) {
         lsSet("lots-rotated", String(Date.now()));
         if (mode < 0) return null;
         lsSet("lots-old-delete", JSON.stringify({ k: oldKey, p: cfg.projectId, ids: ids, at: Date.now() + Math.max(mode, 0) * 86400000 }));
@@ -1908,12 +2013,30 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #cp-xl, body.view
         msg("جارٍ حذف المساحة القديمة…");
         return deleteWorkspace(cfg, oldKey, ids, newKey).then(function () { lsSet("lots-old-delete", ""); }, function () { /* stays scheduled and is retried */ });
       }).then(function () {
-        finish({ mode: "cloud", name: setup.name, cfg: cfg, key: newKey }, "m-msg");
+        var ns = { mode: "cloud", name: setup.name, cfg: cfg, key: newKey };
+        if (newSecrets) { ns.ek = newSecrets.ek; ns.vk = newSecrets.vk; }
+        finish(ns, "m-msg");
       }, function () {
         b.disabled = false;
         b.setAttribute("data-armed", "0");
         b.textContent = "تغيير رابط المزامنة";
         msg("تعذّر النسخ أو التأكد منه، ولم يتم حذف أي شيء. تأكد من الاتصال وحاول مرة أخرى. البيانات القديمة لم تتأثر.");
+      });
+    });
+    $("m-secure").addEventListener("click", function () {
+      var b = this;
+      if (!setup || setup.mode !== "cloud" || setup.view || setup.ek) return;
+      if (b.getAttribute("data-armed") !== "1") { arm(b, "تأكيد: تأمين المخزن", "تأمين المخزن بتسجيل الدخول"); return; }
+      clearTimeout(b._t);
+      b.disabled = true;
+      msg("جارٍ تأمين المخزن…");
+      createSecure(setup.cfg, setup.key).then(function (k) {
+        finish({ mode: "cloud", name: setup.name, cfg: setup.cfg, key: setup.key, ek: k.ek, vk: k.vk }, "m-msg");
+      }, function (e) {
+        b.disabled = false;
+        b.setAttribute("data-armed", "0");
+        b.textContent = "تأمين المخزن بتسجيل الدخول";
+        msg(e && e.code === "permission-denied" ? "المخزن ده اتأمّن بالفعل من جهاز آخر. استخدم رابط التعديل الجديد منه." : diagnose(e));
       });
     });
     $("m-pend-cancel").addEventListener("click", function () { lsSet("lots-old-delete", ""); openMain(); });
@@ -1934,12 +2057,16 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #cp-xl, body.view
       if (!cfg) { fail("c-err", "لم أستطع قراءة إعدادات Firebase. انسخ كل ما بين القوسين { } من firebaseConfig والصقه كما هو."); return; }
       var name = currentName(), key = genKey(), btn = $("c-go"), plan = (!$("c-migrate-row").hidden && $("c-migrate").checked) ? localPlan() : null;
       busy(btn, true, "جارٍ اختبار الاتصال…");
-      testCloud(cfg, key).then(function () {
+      var secrets = null;
+      createSecure(cfg, key).then(function (k) {
+        secrets = k;
+        return testCloud(cfg, key);
+      }).then(function () {
         return plan ? runImport(plan, makeCloudStore(cfg, key)) : null;
       }).then(function () {
         return claimName(cfg, key, name);
       }).then(function () {
-        finish({ mode: "cloud", name: name, cfg: cfg, key: key }, "c-err");
+        finish({ mode: "cloud", name: name, cfg: cfg, key: key, ek: secrets.ek, vk: secrets.vk }, "c-err");
       }, function (e) { busy(btn, false); fail("c-err", e && e.code === "name_taken" ? nameTakenMsg(name) : diagnose(e)); });
     });
     $("j-back").addEventListener("click", function () { show(backTo); });
@@ -2959,14 +3086,18 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #cp-xl, body.view
   };
 
   /* ---------- lot sheet and its archive ---------- */
-  var SEG = [["clean", "سليم"], ["dead", "نشاط ميت"], ["live", "نشاط حي"], ["unchecked", "لم يُفحص"]];
+  var SEG = [["clean", "سليم"], ["dead", "نشاط ميت"], ["live", "نشاط حي"]];
   $("seg").innerHTML = SEG.map(function (o) {
     var v = o[0] === "unchecked" ? "" : o[0];
     return '<label class="seg-opt s-' + o[0] + '"><input type="radio" id="st-' + o[0] + '" name="status" value="' + v + '"><span class="seg-face">' + ICON[o[0]] + "<span>" + o[1] + "</span></span></label>";
   }).join("");
 
   function checkedStatus() { var i = dlgLot.querySelector('input[name="status"]:checked'); return i ? i.value : ""; }
-  function setStatus(v) { var i = dlgLot.querySelector('input[name="status"][value="' + v + '"]'); if (i) i.checked = true; }
+  function setStatus(v) {
+    [].forEach.call(dlgLot.querySelectorAll('input[name="status"]'), function (r) { r.checked = false; });
+    var i = v ? dlgLot.querySelector('input[name="status"][value="' + v + '"]') : null;
+    if (i) i.checked = true;
+  }
   function paintAge() {
     var v = $("f-produced").value;
     $("f-age").textContent = v ? ageText(daysBetween(v, todayISO())) : "";
