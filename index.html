@@ -1179,6 +1179,7 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #cp-xl, body.view
           if (o.view === true) rs.view = true; /* read-only device: can look, can never write */
           if (validSecret(o.ek)) rs.ek = o.ek; /* edit secret: only on editor devices */
           if (validSecret(o.vk)) rs.vk = o.vk; /* view secret */
+          if (o.jn === true) rs.jn = true; /* joined with a link: not the owner device, never shows the share links */
           return rs;
         }
       }
@@ -1210,7 +1211,7 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #cp-xl, body.view
   function makeShareLink(s, view) {
     var o = { c: s.cfg, k: s.key };
     if (view) { o.m = "v"; if (validSecret(s.vk)) o.w = s.vk; }
-    else { if (validSecret(s.ek)) o.e = s.ek; if (validSecret(s.vk)) o.w = s.vk; }
+    else if (validSecret(s.ek)) o.e = s.ek;
     return location.origin + location.pathname + "#s=" + b64enc(JSON.stringify(o));
   }
   function parseShare(text) {
@@ -1834,25 +1835,25 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #cp-xl, body.view
   }
   function openMain() {
     if (!setup) return;
-    var cloud = setup.mode === "cloud", viewer = cloud && !!setup.view;
+    var cloud = setup.mode === "cloud", viewer = cloud && !!setup.view, owner = cloud && !viewer && !setup.jn;
     $("m-status").textContent = viewer
       ? "متصل بمخزن سحابي بوضع القراءة فقط (مشروع " + setup.cfg.projectId + "). بتتابع الخريطة وآخر التغييرات لحظة بلحظة، ومش هتقدر تعدّل حاجة."
       : cloud
         ? "متصل بمخزن سحابي (مشروع " + setup.cfg.projectId + ")" + (setup.ek ? " · مؤمَّن بتسجيل الدخول" : " · غير مؤمَّن") + ". ما تسجله يظهر على كل الأجهزة المرتبطة."
         : "وضع الجهاز الواحد: البيانات محفوظة على هذا الجهاز فقط.";
-    $("m-share").hidden = !cloud || viewer;
-    $("m-vshare").hidden = !cloud || viewer;
+    $("m-share").hidden = !owner;
+    $("m-vshare").hidden = !owner;
     $("m-local").hidden = cloud;
     $("m-dis-wrap").hidden = !cloud;
-    $("m-rot-wrap").hidden = !cloud || viewer;
-    $("m-sec-wrap").hidden = !cloud || viewer || !!setup.ek;
+    $("m-rot-wrap").hidden = !owner;
+    $("m-sec-wrap").hidden = !owner || !!setup.ek;
     $("m-name-wrap").hidden = viewer;
     $("m-backup-wrap").hidden = viewer;
     $("m-wipe-wrap").hidden = viewer;
-    var pr = viewer ? null : readPending();
+    var pr = owner ? readPending() : null;
     $("m-pend").hidden = $("m-pend-cancel").hidden = $("m-pend-now").hidden = !(cloud && pr);
     if (cloud && pr) $("m-pend").textContent = pr.at > Date.now() ? "حذف المساحة القديمة مجدول بعد " + Math.ceil((pr.at - Date.now()) / 86400000) + " يوم من الجهاز ده." : "حذف المساحة القديمة هيتنفذ أول ما تفتح البرنامج على الجهاز ده.";
-    if (cloud && !viewer) { $("m-link").value = makeShareLink(setup); $("m-vlink").value = makeShareLink(setup, true); }
+    if (owner) { $("m-link").value = makeShareLink(setup); $("m-vlink").value = makeShareLink(setup, true); }
     $("m-sharebtn").hidden = !navigator.share;
     $("m-vsharebtn").hidden = !navigator.share;
     $("m-name").value = setup.name;
@@ -1888,6 +1889,8 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #cp-xl, body.view
     }).then(function () {
       var s = { mode: "cloud", name: name, cfg: sh.cfg, key: sh.key };
       if (sh.view) { s.view = true; if (sh.vk) s.vk = sh.vk; } else { if (sh.ek) s.ek = sh.ek; if (sh.vk) s.vk = sh.vk; }
+      s.jn = true;
+      try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { /* ignore */ }
       finish(s, errId);
     }, function (e) {
       if (btn) busy(btn, false);
@@ -1945,7 +1948,7 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #cp-xl, body.view
       if (!n) { msg("اكتب اسمك أولًا."); return; }
       if (n === setup.name) { msg("الاسم كما هو."); return; }
       var s = { mode: setup.mode, name: n };
-      if (setup.mode === "cloud") { s.cfg = setup.cfg; s.key = setup.key; if (setup.view) s.view = true; if (setup.ek) s.ek = setup.ek; if (setup.vk) s.vk = setup.vk; }
+      if (setup.mode === "cloud") { s.cfg = setup.cfg; s.key = setup.key; if (setup.view) s.view = true; if (setup.ek) s.ek = setup.ek; if (setup.vk) s.vk = setup.vk; if (setup.jn) s.jn = true; }
       if (setup.mode === "cloud" && !setup.view) {
         msg("جارٍ التحقق من الاسم…");
         claimName(setup.cfg, setup.key, n, setup.name).then(function () { finish(s, "m-msg"); }, function (e) {
