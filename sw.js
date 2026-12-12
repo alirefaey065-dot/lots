@@ -3,7 +3,7 @@
    - the page itself: fetched fresh when online (so updates arrive), cached copy when offline
    - Firebase SDK, ExcelJS and Google Fonts: cached the first time they are used
    Firestore's own network traffic is never touched here. */
-const VERSION = "v1";
+const VERSION = "v2";
 const CORE = "wh-core-" + VERSION;
 const RUNTIME = "wh-rt-" + VERSION;
 const CORE_FILES = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png"];
