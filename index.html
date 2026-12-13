@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#0E151B" media="(prefers-color-scheme: dark)">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="App Med Warehouses">
+<meta name="apple-mobile-web-app-title" content="App Med store">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -964,6 +964,11 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
         <button type="button" class="btn small" id="m-pend-cancel" hidden>إلغاء الحذف المجدول</button>
         <button type="button" class="btn small danger" id="m-pend-now" data-armed="0" hidden>حذف المساحة القديمة الآن</button>
       </div>
+        <div class="field" id="m-capa-wrap" hidden>
+          <button type="button" class="btn small danger" id="m-capa-clear">مسح بيانات الإجراءات التصحيحية القديمة</button>
+          <p class="hint">يمسح الإجراءات التصحيحية المسجّلة قبل كده في المخزن المفتوح فقط (وقرارات الإفراج المرتبطة بيها). مفيش أي شاشة بتعرضها دلوقتي، والمسح نهائي ومينفعش التراجع عنه.</p>
+          <p class="err" id="m-capa-msg" role="alert" hidden></p>
+        </div>
         <div class="field" id="m-wipe-wrap">
           <p class="lbl">حذف كل البيانات</p>
           <button type="button" class="btn small danger" id="m-wipe">حذف كل بيانات المخزن والبدء من الصفر</button>
@@ -1840,6 +1845,7 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
     $("m-name-wrap").hidden = viewer;
     $("m-backup-wrap").hidden = viewer;
     $("m-wipe-wrap").hidden = viewer;
+    $("m-capa-wrap").hidden = viewer;
     var pr = owner ? readPending() : null;
     $("m-pend").hidden = $("m-pend-cancel").hidden = $("m-pend-now").hidden = !(cloud && pr);
     if (cloud && pr) $("m-pend").textContent = pr.at > Date.now() ? "حذف المساحة القديمة مجدول بعد " + Math.ceil((pr.at - Date.now()) / 86400000) + " يوم من الجهاز ده." : "حذف المساحة القديمة هيتنفذ أول ما تفتح البرنامج على الجهاز ده.";
@@ -2568,7 +2574,7 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
     var a = lotAge(l, td);
     if (a !== null && a >= fifoDays) { sc += 10; why.push("مرص قديم"); }
     if (climateWarn) { sc += 8; why.push("الظروف مناسبة لنشاط الحشرات"); }
-    return { score: Math.min(100, sc), why: why };
+    return { score: Math.min(100, sc), why: why, nb: nb };
   }
   /* helpers:end */
 
@@ -3819,14 +3825,15 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
       var k = parseKey(key);
       if (!k || partName(k.pid) === "جزء محذوف") return;
       var rk = riskInfo(state.lots, k.pid, k.r, k.c, td);
-      if (rk && rk.score >= 20) rows.push({ key: key, k: k, l: l, rk: rk });
+      if (rk && (rk.score >= 20 || rk.nb > 0)) rows.push({ key: key, k: k, l: l, rk: rk }); /* next to a live lot: always listed */
     });
     rows.sort(function (a, b) { return b.rk.score - a.rk.score; });
     if (!rows.length) { box.innerHTML = '<p class="fine">لا توجد مرصات تحتاج فحصًا عاجلًا الآن.</p>'; return; }
-    box.innerHTML = '<ol class="plan-list">' + rows.slice(0, 20).map(function (x, i) {
+    var shown = rows.filter(function (x, i) { return i < 20 || x.rk.nb > 0; });
+    box.innerHTML = '<ol class="plan-list">' + shown.map(function (x, i) {
       var lv = x.rk.score >= 60 ? "hi" : x.rk.score >= 35 ? "mid" : "lo";
       return '<li data-key="' + esc(x.key) + '" data-lv="' + lv + '"><b>' + (i + 1) + ". " + esc(x.l.label || "بدون اسم") + "</b> · " + esc(partName(x.k.pid)) + " · صف " + x.k.r + " · عمود " + x.k.c + '<span class="plan-score">' + x.rk.score + "</span><br><span>" + esc(x.rk.why.join(" · ")) + "</span></li>";
-    }).join("") + "</ol>" + (rows.length > 20 ? '<p class="fine">يظهر أعلى 20 مرص فقط.</p>' : "");
+    }).join("") + "</ol>" + (rows.length > shown.length ? '<p class="fine">يظهر أعلى 20 مرص، بالإضافة لكل مرص بجوار نشاط حي.</p>' : "");
   }
   $("btn-plan").addEventListener("click", function () {
     if (state.loading) { toast("انتظر تحميل البيانات"); return; }
@@ -4303,6 +4310,31 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
   new MutationObserver(paintExpCells).observe(elBoard, { childList: true, subtree: true });
   paintExpCells();
 
+  /* one-time cleanup of the old corrective-action records (the screens were removed) */
+  var capaClearBusy = false, capaClearT = 0;
+  $("m-capa-clear").addEventListener("click", function () {
+    var btn = this, er = $("m-capa-msg");
+    hideErr(er);
+    if (!store || !store.listCapa || !store.deleteCapa || state.canWrite === false) { showErr(er, "غير متاح الآن."); return; }
+    if (capaClearBusy) return;
+    if (btn.getAttribute("data-armed") !== "1") {
+      btn.setAttribute("data-armed", "1");
+      btn.textContent = "تأكيد المسح النهائي";
+      clearTimeout(capaClearT);
+      capaClearT = setTimeout(function () { btn.setAttribute("data-armed", "0"); btn.textContent = "مسح بيانات الإجراءات التصحيحية القديمة"; }, 6000);
+      return;
+    }
+    clearTimeout(capaClearT);
+    capaClearBusy = true;
+    btn.disabled = true;
+    store.listCapa().then(function (list) {
+      return list.reduce(function (p, r) { return p.then(function () { return store.deleteCapa(r.id); }); }, Promise.resolve()).then(function () { return list.length; });
+    }).then(function (n) {
+      toast(n ? "تم مسح " + n + " إجراء تصحيحي قديم" : "مفيش إجراءات تصحيحية قديمة للمسح");
+    }, function (ex) { showErr(er, writeError(ex)); }).then(function () {
+      capaClearBusy = false; btn.disabled = false; btn.setAttribute("data-armed", "0"); btn.textContent = "مسح بيانات الإجراءات التصحيحية القديمة";
+    });
+  });
   /* wipe all data of the current warehouse (typed confirmation), then reload to a clean start */
   $("m-wipe").addEventListener("click", function () {
     var er = $("m-wipe-err"), btn = $("m-wipe");
