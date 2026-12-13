@@ -1,16 +1,18 @@
 /* Service worker: lets the app open without a connection.
    - app files: cached when the app is first opened
-   - the page itself: fetched fresh when online (so updates arrive), cached copy when offline
+   - the page itself: fetched fresh when online (so updates arrive), cached copy when offline.
+     A slow answer is no longer thrown away: the copy shown at once is replaced as soon as the network answers.
    - Firebase SDK, ExcelJS and Google Fonts: cached the first time they are used
    Firestore's own network traffic is never touched here. */
-const VERSION = "v3";
+const VERSION = "v4";
 const CORE = "wh-core-" + VERSION;
 const RUNTIME = "wh-rt-" + VERSION;
 const CORE_FILES = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png"];
 const CDN_HOSTS = ["www.gstatic.com", "fonts.googleapis.com", "fonts.gstatic.com", "cdnjs.cloudflare.com"];
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CORE).then((c) => c.addAll(CORE_FILES)).then(() => self.skipWaiting()));
+  /* one missing file must never stop the new worker from installing */
+  e.waitUntil(caches.open(CORE).then((c) => Promise.all(CORE_FILES.map((f) => c.add(new Request(f, { cache: "reload" })).catch(() => null)))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (e) => {
@@ -28,14 +30,19 @@ self.addEventListener("fetch", (e) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
 
+  /* the app's own version check asks for the newest page and must reach the server */
+  if (req.cache === "no-store" || req.cache === "reload") return;
+
   if (req.mode === "navigate") {
+    /* no-cache: always ask the server whether the page changed (GitHub Pages otherwise lets browsers reuse it for 10 minutes) */
+    const net = fetch(req.url, { cache: "no-cache", credentials: "same-origin" }).then((res) => {
+      if (res && res.ok) { const copy = res.clone(); caches.open(CORE).then((c) => c.put("index.html", copy)); }
+      return res;
+    });
+    net.catch(() => null); /* a late failure after the timeout is not an error */
     e.respondWith(
-      Promise.race([fetch(req), timeout(4000)])
-        .then((res) => {
-          if (res && res.ok) { const copy = res.clone(); caches.open(CORE).then((c) => c.put("index.html", copy)); }
-          return res;
-        })
-        .catch(() => caches.match("index.html").then((r) => r || caches.match("./")))
+      Promise.race([net, timeout(4000)])
+        .catch(() => caches.match("index.html").then((r) => r || caches.match("./")).then((r) => r || net))
     );
     return;
   }

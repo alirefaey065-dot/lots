@@ -1031,7 +1031,7 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
   var SETUP_KEY = "wh-standalone-v1";
   var LOCAL_KEY = "warehouse-lots-v2";
   var FB_BASE = "https://www.gstatic.com/firebasejs/10.14.1/";
-  var APP_VERSION = "gmail-2026.12.12";
+  var APP_VERSION = "gmail-2026.12.15";
   var RULES = [
     "rules_version = '2';",
     "service cloud.firestore {",
@@ -1063,9 +1063,15 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
     "        && request.resource.data.keys().hasOnly(['role']) && request.resource.data.role in ['edit', 'view'];",
     "      allow delete: if isOwner(wid) && email != me();",
     "    }",
+    "    match /warehouses/{wid}/entries/{id} {",
+    "      allow read: if !secured(wid) || canRead(wid);",
+    "      allow create: if !secured(wid) || (canWrite(wid) && request.resource.data.ua == me());",
+    "      allow update: if (!secured(wid) || canWrite(wid)) && request.resource.data == resource.data;",
+    "      allow delete: if !secured(wid) || isOwner(wid);",
+    "    }",
     "    match /warehouses/{wid}/{col}/{id} {",
     "      allow read: if col != 'acl' && (!secured(wid) || canRead(wid));",
-    "      allow write: if col != 'acl' && (!secured(wid) || canWrite(wid));",
+    "      allow write: if col != 'acl' && col != 'entries' && (!secured(wid) || canWrite(wid));",
     "    }",
     "  }",
     "}"
@@ -1269,6 +1275,7 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
     if (typeof raw.p === "string" && ISO.test(raw.p)) e.p = raw.p;
     if (typeof raw.s === "string" && STATUS[raw.s]) e.s = raw.s;
     if (typeof raw.i === "string" && ISO.test(raw.i)) e.i = raw.i;
+    if (typeof raw.ua === "string" && raw.ua.trim()) e.ua = raw.ua.trim().toLowerCase().slice(0, 254);
     if (typeof raw.l === "string" && raw.l.trim()) e.l = raw.l.trim().slice(0, 24);
     if (typeof raw.n === "string" && raw.n.trim()) e.n = raw.n.slice(0, 300);
     if (cleanSacks(raw.k)) e.k = cleanSacks(raw.k);
@@ -1486,6 +1493,18 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
     Object.keys(v).forEach(function (k) { if (k !== "lot") o[k] = v[k]; });
     return o;
   }
+  function sameLotDoc(a, b) {
+    a = a || {}; b = b || {};
+    return ["label", "produced", "status", "inspected", "notes", "sacks"].every(function (k) { return String(a[k] || "") === String(b[k] || ""); });
+  }
+  /* who really wrote an entry: the signed-in Google e-mail (the Firestore rules insist on it in a secured workspace) */
+  function entryData(x, lot, e) {
+    var data = { lot: lot };
+    Object.keys(e).forEach(function (f) { data[f] = e[f]; });
+    var u = x.auth && x.auth.currentUser;
+    if (u && !u.isAnonymous && u.email) data.ua = emailKey(u.email); else delete data.ua;
+    return data;
+  }
   function makeCloudStore(cfg, key, baseKey) {
     function getDb() { return openDb(cfg); }
     function col(x, name) { return x.F.collection(x.db, "warehouses", key, name); }
@@ -1532,9 +1551,35 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
       },
       appendArchive: function (k, e) {
         return getDb().then(function (x) {
-          var data = { lot: k };
-          Object.keys(e).forEach(function (f) { data[f] = e[f]; });
-          return settleWrite(x.F.setDoc(ref(x, "entries", k + "_" + e.id), data));
+          return settleWrite(x.F.setDoc(ref(x, "entries", k + "_" + e.id), entryData(x, k, e)));
+        });
+      },
+      /* one atomic write: the lot and its archive entry succeed or fail together. While online, the lot must still be
+         what this device saw (expect), otherwise somebody else changed it first and nothing is written. */
+      saveLotWithEntry: function (k, d, e, expect) {
+        return getDb().then(function (x) {
+          var F = x.F, lr = ref(x, "lots", k), er = ref(x, "entries", k + "_" + e.id), data = entryData(x, k, e);
+          if (expect !== undefined && navigator.onLine !== false && typeof F.runTransaction === "function") {
+            return settleWrite(F.runTransaction(x.db, function (tx) {
+              return tx.get(lr).then(function (sn) {
+                if (!sameLotDoc(sn.exists() ? sn.data() : null, expect)) throw { code: "conflict" };
+                tx.set(lr, d);
+                tx.set(er, data);
+              });
+            }));
+          }
+          var b = F.writeBatch(x.db);
+          b.set(lr, d);
+          b.set(er, data);
+          return settleWrite(b.commit());
+        });
+      },
+      clearLotWithEntry: function (k, e) {
+        return getDb().then(function (x) {
+          var b = x.F.writeBatch(x.db);
+          b.set(ref(x, "entries", k + "_" + e.id), entryData(x, k, e));
+          b.delete(ref(x, "lots", k));
+          return settleWrite(b.commit());
         });
       },
       clearArchive: function (k) {
@@ -1844,7 +1889,7 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
     if (gm && owner && window.__renderMembers) window.__renderMembers();
     $("m-name-wrap").hidden = viewer;
     $("m-backup-wrap").hidden = viewer;
-    $("m-wipe-wrap").hidden = viewer;
+    $("m-wipe-wrap").hidden = viewer || (gm && !owner);
     $("m-capa-wrap").hidden = viewer;
     var pr = owner ? readPending() : null;
     $("m-pend").hidden = $("m-pend-cancel").hidden = $("m-pend-now").hidden = !(cloud && pr);
@@ -1960,7 +2005,7 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
       if (!n) { msg("اكتب اسمك أولًا."); return; }
       if (n === setup.name) { msg("الاسم كما هو."); return; }
       var s = { mode: setup.mode, name: n };
-      if (setup.mode === "cloud") { s.cfg = setup.cfg; s.key = setup.key; if (setup.view) s.view = true; if (setup.ek) s.ek = setup.ek; if (setup.vk) s.vk = setup.vk; if (setup.jn) s.jn = true; }
+      if (setup.mode === "cloud") { s.cfg = setup.cfg; s.key = setup.key; if (setup.view) s.view = true; if (setup.ek) s.ek = setup.ek; if (setup.vk) s.vk = setup.vk; if (setup.jn) s.jn = true; if (setup.gm) { s.gm = true; if (setup.role) s.role = setup.role; if (setup.email) s.email = setup.email; } }
       if (setup.mode === "cloud" && !setup.view) {
         msg("جارٍ التحقق من الاسم…");
         claimName(setup.cfg, setup.key, n, setup.name).then(function () { finish(s, "m-msg"); }, function (e) {
@@ -2221,6 +2266,9 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
     save: function (req) { if (setup && setup.mode === "cloud" && setup.view) return Promise.reject({ code: "declined" }); return saveFile(req.filename, req.data); },
     cleanupOld: cleanupOld,
     readOnly: !!(setup && setup.mode === "cloud" && setup.view),
+    version: APP_VERSION,
+    gm: !!(setup && setup.mode === "cloud" && setup.gm),
+    role: setup && setup.gm ? (setup.role || "") : "",
     cloudStore: function (sub) {
       var st = makeCloudStore(setup.cfg, sub && sub !== "1" ? setup.key + "-" + sub : setup.key, setup.key);
       return setup.view ? readOnlyStore(st) : st;
@@ -2448,6 +2496,7 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
       p: parseISO(raw.p) !== null ? raw.p : "",
       s: s === "live" || s === "dead" || s === "clean" ? s : "",
       i: parseISO(raw.i) !== null ? raw.i : "",
+      ua: typeof raw.ua === "string" ? raw.ua.slice(0, 254) : "",
       l: typeof raw.l === "string" ? raw.l.slice(0, 24) : "",
       n: typeof raw.n === "string" ? raw.n.slice(0, 300) : "",
       k: cleanSacks(raw.k)
@@ -2826,7 +2875,8 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
     mode: "boot",
     canWrite: null,
     myId: "",
-    syncedAt: 0
+    syncedAt: 0,
+    update: false
   };
   var store = null, userCap = null, downloadsCap = null, editing = null, saving = false;
   var toastTimer = 0, lastSig = "", archTok = 0, exporting = false, excelPromise = null;
@@ -2853,12 +2903,18 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
     btn.setAttribute("data-armed", "0");
     btn.textContent = normalText;
   }
+  function canDestroy() {
+    var S = window.__standalone || {};
+    return state.canWrite !== false && !(S.gm && S.role !== "owner");
+  }
   function writeError(e) {
     var code = e && e.code;
     if (code === "read_only") return "وضع القراءة فقط: لا يمكن التعديل من هذا الرابط.";
     if (code === "invalid_argument") return "تعذّر الحفظ. قد لا تملك صلاحية التعديل على هذه الخريطة.";
     if (code === "quota_exceeded") return "تم الوصول إلى الحد الأقصى للبيانات المسموح بها.";
     if (code === "revoked") return "انتهت صلاحية الوصول إلى هذه الخريطة.";
+    if (code === "conflict") return "عدّل مستخدم آخر هذا المرص قبل قليل، ولم يُحفظ تعديلك. أغلق الشاشة وافتحها لترى آخر تحديث ثم أعد المحاولة.";
+    if (code === "permission-denied") return "ليست لديك صلاحية لهذه العملية.";
     return "تعذّر الحفظ. تحقق من الاتصال وحاول مرة أخرى.";
   }
   function resolveNames(ids) {
@@ -2879,6 +2935,7 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
   }
   function bannerInfo() {
     if (state.fatal) return { tone: "warn", text: state.fatal };
+    if (state.update) return { tone: "warn", text: "يتوفر إصدار جديد من البرنامج. حدّث الآن لتحصل على آخر التعديلات.", act: "reload", actLabel: "تحديث الآن" };
     if (state.mode === "local") return { tone: "note", text: "ما تسجله محفوظ على هذا الجهاز فقط ولن يظهر على أجهزة أخرى. اربط المزامنة لمشاركته.", act: "open-sync", actLabel: "ربط المزامنة" };
     if (state.slow) return { tone: "warn", text: "تعذّر الوصول إلى البيانات المشتركة حاليًا. قد تكون الحالة المعروضة غير محدّثة." };
     if (state.canWrite === false) {
@@ -2886,6 +2943,8 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
       return { tone: "note", text: "وضع القراءة فقط: الخريطة بتتحدّث تلقائيًا، وأي مرص بيتغيّر بيظهر بإطار ملوّن لحظتها. مفيش تعديل ولا طباعة من هنا.", act: "open-changes", actLabel: "آخر التغييرات" };
     }
     if (!state.loading && hasExamples()) return { tone: "note", text: "هذه بيانات تجريبية لتوضيح الشكل. امسحها ثم سجّل المخزن.", act: "clear-examples", actLabel: "مسح البيانات التجريبية" };
+    var S0 = window.__standalone || {};
+    if (state.mode === "db" && !S0.gm && !S0.readOnly) return { tone: "warn", text: "هذا المخزن مفتوح: أي شخص يملك الرابط يستطيع التعديل والحذف، ورابط «القراءة فقط» لا يُلزم أحدًا فعليًا. فعّل الدخول بحساب Gmail ليحميه Firebase نفسه.", act: "open-sync", actLabel: "إعدادات المزامنة" };
     return null;
   }
   function renderBanner() {
@@ -2929,7 +2988,7 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
     return out.join("");
   }
   function render() {
-    var sig = JSON.stringify([state.layout, Array.from(state.lots.entries()), state.filter, state.view, state.loading, state.slow, state.fatal, state.mode, state.canWrite, todayISO(), fifoDays, inspDays, climateWarn, cpLoaded ? cpList.length + ":" + cpList.filter(function (r) { return r.rel; }).length : -1, whNameOf(whActive)]);
+    var sig = JSON.stringify([state.layout, Array.from(state.lots.entries()), state.filter, state.view, state.loading, state.slow, state.fatal, state.mode, state.canWrite, todayISO(), fifoDays, inspDays, climateWarn, cpLoaded ? cpList.length + ":" + cpList.filter(function (r) { return r.rel; }).length : -1, whNameOf(whActive), state.update]);
     if (sig === lastSig) return;
     lastSig = sig;
     var L = state.layout, c = summarize(state.lots, L);
@@ -2988,7 +3047,7 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
         if (p && typeof p === "object") data = { layout: p.layout || null, lots: p.lots || {}, archive: p.archive || {} };
       }
     } catch (e) { /* storage unavailable: keep in memory */ }
-    function persist() { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { /* ignore */ } }
+    function persist() { try { localStorage.setItem(KEY, JSON.stringify(data)); return true; } catch (e) { return false; } }
     function emit() {
       var m = new Map();
       Object.keys(data.lots).forEach(function (k) { m.set(k, data.lots[k]); });
@@ -3002,6 +3061,28 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
       saveLayout: function (l) { data.layout = l; persist(); emit(); return Promise.resolve(); },
       getArchive: function (k) { return Promise.resolve((data.archive[k] || []).slice()); },
       appendArchive: function (k, e) { data.archive[k] = appendEntry(data.archive[k], e); persist(); return Promise.resolve(); },
+      saveLotWithEntry: function (k, d, e) {
+        var oldLot = data.lots[k], oldArch = data.archive[k];
+        data.lots[k] = d; data.archive[k] = appendEntry(oldArch, e);
+        if (!persist()) {
+          if (oldLot === undefined) delete data.lots[k]; else data.lots[k] = oldLot;
+          if (oldArch === undefined) delete data.archive[k]; else data.archive[k] = oldArch;
+          return Promise.reject({ code: "quota_exceeded" });
+        }
+        emit();
+        return Promise.resolve();
+      },
+      clearLotWithEntry: function (k, e) {
+        var oldLot = data.lots[k], oldArch = data.archive[k];
+        data.archive[k] = appendEntry(oldArch, e); delete data.lots[k];
+        if (!persist()) {
+          if (oldLot !== undefined) data.lots[k] = oldLot;
+          if (oldArch === undefined) delete data.archive[k]; else data.archive[k] = oldArch;
+          return Promise.reject({ code: "quota_exceeded" });
+        }
+        emit();
+        return Promise.resolve();
+      },
       clearArchive: function (k) { delete data.archive[k]; persist(); return Promise.resolve(); },
       wipeAll: function () {
         try { localStorage.removeItem(KEY); localStorage.removeItem(KEY + "-climate"); localStorage.removeItem(KEY + "-fumlog"); localStorage.removeItem(KEY + "-capa"); } catch (e) { /* ignore */ }
@@ -3191,7 +3272,7 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
   };
 
   /* ---------- lot sheet and its archive ---------- */
-  var SEG = [["clean", "سليم"], ["dead", "نشاط ميت"], ["live", "نشاط حي"], ["unchecked", "لم يُفحص"]];
+  var SEG = [["clean", "سليم"], ["dead", "نشاط ميت"], ["live", "نشاط حي"]];
   $("seg").innerHTML = SEG.map(function (o) {
     var v = o[0] === "unchecked" ? "" : o[0];
     return '<label class="seg-opt s-' + o[0] + '"><input type="radio" id="st-' + o[0] + '" name="status" value="' + v + '"><span class="seg-face">' + ICON[o[0]] + "<span>" + o[1] + "</span></span></label>";
@@ -3226,7 +3307,7 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
     return '<li class="log-item"><div class="log-top"><span class="num">' + fmtDateTime(en.at) + '</span><span class="tag' + (clear ? " clear" : "") + '">' + (clear ? "تفريغ الخلية" : "حفظ") + "</span></div>" +
       '<div class="log-main">' + (clear ? '<span class="log-lead">كان فيها:</span>' : "") + pill + bits.join("") + "</div>" +
       (en.n ? '<p class="log-note">' + esc(en.n) + "</p>" : "") +
-      (who ? '<p class="log-by">بواسطة: ' + esc(who) + "</p>" : "") + "</li>";
+      (who || en.ua ? '<p class="log-by">بواسطة: ' + esc(who || "مستخدم") + (en.ua ? ' <span class="num">(' + esc(en.ua) + ")</span>" : "") + "</p>" : "") + "</li>";
   }
   function loadArchive(key, showAll) {
     var tok = ++archTok;
@@ -3240,7 +3321,7 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
         if (tok !== archTok) return;
         $("arch-count").textContent = rows.length ? entriesText(rows.length) : "";
         $("arch-actions").hidden = !rows.length;
-        $("btn-arch-clear").hidden = state.canWrite === false;
+        $("btn-arch-clear").hidden = !canDestroy();
         if (!rows.length) {
           $("arch-body").innerHTML = '<p class="arch-empty">لا توجد سجلات بعد. كل حفظ أو تفريغ لهذه الخلية يُسجَّل هنا بتاريخه ووقته.</p>';
           return;
@@ -3337,6 +3418,16 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
     var entry = makeEntry("save", nd, state.myId);
     hideErr($("lot-err"));
     setSaving(true);
+    if (typeof store.saveLotWithEntry === "function") {
+      fumGuard(key, prev, nd).then(function (m) {
+        if (m) throw { fumMsg: m };
+        return store.saveLotWithEntry(key, doc, entry, prev ? { label: prev.label, produced: prev.produced, status: prev.status, inspected: prev.inspected, notes: prev.notes, sacks: prev.sacks } : null);
+      }).then(
+        function () { closeDlg(dlgLot); savedToast(nd); },
+        function (ex) { showErr($("lot-err"), ex && ex.fumMsg ? ex.fumMsg : writeError(ex)); }
+      ).then(function () { setSaving(false); });
+      return;
+    }
     fumGuard(key, prev, nd).then(function (m) { if (m) throw { fumMsg: m }; return store.saveLot(key, doc); }).then(function () {
       return store.appendArchive(key, entry).then(
         function () { closeDlg(dlgLot); savedToast(nd); },
@@ -3356,7 +3447,12 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
     var key = editing.key, prev = state.lots.get(key) || null;
     hideErr($("lot-err"));
     setSaving(true);
-    fumGuard(key, prev, null).then(function (m) { if (m) throw { fumMsg: m }; return store.appendArchive(key, makeEntry("clear", prev, state.myId)); }).then(function () { return store.deleteLot(key); }).then(
+    fumGuard(key, prev, null).then(function (m) {
+      if (m) throw { fumMsg: m };
+      var ce = makeEntry("clear", prev, state.myId);
+      if (typeof store.clearLotWithEntry === "function") return store.clearLotWithEntry(key, ce);
+      return store.appendArchive(key, ce).then(function () { return store.deleteLot(key); });
+    }).then(
       function () { closeDlg(dlgLot); toast("تم تفريغ الخلية"); },
       function (ex) { showErr($("lot-err"), ex && ex.fumMsg ? ex.fumMsg : writeError(ex)); }
     ).then(function () { setSaving(false); disarm(btnClear, "تفريغ الخلية"); });
@@ -3785,7 +3881,7 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
     var can = !!store && !!store.saveHub && state.canWrite !== false;
     $("wh-add").disabled = !can;
     $("wh-rename").disabled = !can;
-    $("wh-del").hidden = !(can && whActive !== "1" && store.deleteAll);
+    $("wh-del").hidden = !(can && canDestroy() && whActive !== "1" && store.deleteAll);
     $("wh-del").disabled = false;
     openDlg($("dlg-wh"));
   });
@@ -3797,6 +3893,7 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
     var name = cleanWhName($("wh-name").value);
     hideErr($("wh-err"));
     if (!name) { showErr($("wh-err"), "اكتب اسم المخزن الجديد."); return; }
+    if (!whList) { showErr($("wh-err"), "لم تُحمَّل قائمة المخازن بعد. تحقق من الاتصال وحاول مرة أخرى."); return; }
     var list = (whList || [{ id: "1", name: whActive === "1" ? state.layout.name || "المخزن الرئيسي" : "" }]).map(function (w) { return { id: w.id, name: w.name || (w.id === "1" ? "المخزن الرئيسي" : "") }; });
     if (list.length >= 12) { showErr($("wh-err"), "الحد الأقصى 12 مخزنًا."); return; }
     var id = "";
@@ -3806,6 +3903,7 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
     store.saveHub({ list: list }).then(function () { switchWh(id); }, function (ex) { $("wh-add").disabled = false; showErr($("wh-err"), writeError(ex)); });
   });
   $("wh-rename").addEventListener("click", function () {
+    if (!whList) { showErr($("wh-err"), "لم تُحمَّل قائمة المخازن بعد. تحقق من الاتصال وحاول مرة أخرى."); return; }
     var cur = whNameOf(whActive) || state.layout.name || "";
     var nn = window.prompt("اسم المخزن", cur);
     nn = nn === null ? "" : cleanWhName(nn);
@@ -4348,7 +4446,7 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
   $("m-wipe").addEventListener("click", function () {
     var er = $("m-wipe-err"), btn = $("m-wipe");
     hideErr(er);
-    if (!store || !store.wipeAll || state.canWrite === false) { showErr(er, "غير متاح الآن."); return; }
+    if (!store || !store.wipeAll || !canDestroy()) { showErr(er, "غير متاح الآن. هذه العملية للمالك فقط."); return; }
     var nm = cleanWhName(whNameOf(whActive) || state.layout.name || "المخزن");
     var typed = window.prompt("سيتم حذف كل بيانات «" + nm + "» نهائيًا (" + lotsText(state.lots.size) + " مسجّل) مع الأرشيف والتبخير والإجراءات والقراءات، ويرجع من الصفر. باقي المخازن لا تتأثر.\nصدّر نسخة إكسل قبل الحذف لو محتاجها.\nاكتب كلمة «حذف» للتأكيد:");
     if (typed === null) return;
@@ -4584,6 +4682,7 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
   $("btn-arch-clear").addEventListener("click", function () {
     var btn = $("btn-arch-clear");
     if (!editing || saving || !store) return;
+    if (!canDestroy()) { toast("تفريغ الأرشيف للمالك فقط."); return; }
     if (btn.getAttribute("data-armed") !== "1") { arm(btn, "اضغط مرة أخرى للحذف النهائي", "تفريغ الأرشيف"); return; }
     clearTimeout(btn._t);
     var key = editing.key;
@@ -4647,6 +4746,7 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
   btnExport.addEventListener("click", exportExcel);
   elBanner.addEventListener("click", function (e) {
     var b = e.target.closest("[data-act]");
+    if (b && b.getAttribute("data-act") === "reload") { location.reload(); return; }
     if (b && b.getAttribute("data-act") === "open-changes") { openDlg($("dlg-changes")); loadChanges(); return; }
     if (b && b.getAttribute("data-act") === "open-sync" && window.__standalone) { window.__standalone.openSync(); return; }
     if (!b || b.getAttribute("data-act") !== "clear-examples" || !store) return;
@@ -4697,6 +4797,24 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
   $("ch-refresh").addEventListener("click", loadChanges);
   $("ch-close").addEventListener("click", function () { closeDlg($("dlg-changes")); });
   $("dlg-changes").addEventListener("click", function (e) { if (e.target === $("dlg-changes")) closeDlg($("dlg-changes")); });
+
+  /* ---------- keep a long-open app current: new version check, and a fresh look after midnight ---------- */
+  function checkUpdate() {
+    var S = window.__standalone || {};
+    if (!S.version || state.update || navigator.onLine === false) return;
+    fetch(location.pathname, { cache: "no-store" }).then(function (r) { return r.ok ? r.text() : ""; }).then(function (txt) {
+      var m = /var APP_VERSION = "([^"]+)"/.exec(txt || "");
+      if (m && m[1] !== S.version) { state.update = true; render(); }
+    }).catch(function () { /* offline or blocked: try again later */ });
+  }
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState !== "visible") return;
+    render();
+    checkUpdate();
+  });
+  setInterval(render, 600000);
+  setInterval(checkUpdate, 1800000);
+  setTimeout(checkUpdate, 8000);
 
   /* ---------- start ---------- */
   async function boot() {
