@@ -3191,7 +3191,7 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
   };
 
   /* ---------- lot sheet and its archive ---------- */
-  var SEG = [["clean", "سليم"], ["dead", "نشاط ميت"], ["live", "نشاط حي"]];
+  var SEG = [["clean", "سليم"], ["dead", "نشاط ميت"], ["live", "نشاط حي"], ["unchecked", "لم يُفحص"]];
   $("seg").innerHTML = SEG.map(function (o) {
     var v = o[0] === "unchecked" ? "" : o[0];
     return '<label class="seg-opt s-' + o[0] + '"><input type="radio" id="st-' + o[0] + '" name="status" value="' + v + '"><span class="seg-face">' + ICON[o[0]] + "<span>" + o[1] + "</span></span></label>";
@@ -3273,6 +3273,8 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
     $("f-label").value = l ? l.label : "";
     $("f-notes").value = l ? l.notes : "";
     setStatus(l ? l.status : "");
+    if (l && !l.status) { var iu = dlgLot.querySelector("#st-unchecked"); if (iu) iu.checked = true; }
+    syncUncheckedFields();
     paintAge();
     paintFum();
     hideErr($("lot-err"));
@@ -3288,9 +3290,16 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
   $("f-produced").addEventListener("input", paintAge);
   $("f-inspected").addEventListener("input", function () { if (editing) editing.touched = true; });
   $("f-sacks").addEventListener("input", function () { if (editing) editing.sacksTouched = true; });
+  function syncUncheckedFields() {
+    var on = !!dlgLot.querySelector("#st-unchecked:checked");
+    $("f-sacks").disabled = on;
+    $("f-inspected").disabled = on;
+    if (on) { $("f-sacks").value = ""; $("f-inspected").value = ""; }
+  }
   $("seg").addEventListener("change", function () {
     var st = checkedStatus();
     if (editing && st && st !== editing.savedStatus && !editing.touched) { $("f-inspected").value = todayISO(); if (!editing.sacksTouched) $("f-sacks").value = ""; }
+    syncUncheckedFields();
   });
   $("arch-body").addEventListener("click", function (e) {
     if (e.target.closest("[data-arch-all]") && editing) loadArchive(editing.key, true);
