@@ -12,13 +12,20 @@ const CDN_HOSTS = ["www.gstatic.com", "fonts.googleapis.com", "fonts.gstatic.com
 
 self.addEventListener("install", (e) => {
   /* one missing file must never stop the new worker from installing */
-  e.waitUntil(caches.open(CORE).then((c) => Promise.all(CORE_FILES.map((f) => c.add(new Request(f, { cache: "reload" })).catch(() => null)))).then(() => self.skipWaiting()));
+  e.waitUntil(
+    caches.open(CORE)
+      .then((c) => Promise.all(CORE_FILES.map((f) => c.add(new Request(f, { cache: "reload" })).catch(() => null))))
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener("activate", (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.indexOf("wh-") === 0 && k !== CORE && k !== RUNTIME).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(
+        keys.filter((k) => k.indexOf("wh-") === 0 && k !== CORE && k !== RUNTIME)
+            .map((k) => caches.delete(k).catch(() => false))
+      ))
       .then(() => self.clients.claim())
   );
 });
@@ -36,8 +43,13 @@ self.addEventListener("fetch", (e) => {
   if (req.mode === "navigate") {
     /* no-cache: always ask the server whether the page changed (GitHub Pages otherwise lets browsers reuse it for 10 minutes) */
     const net = fetch(req.url, { cache: "no-cache", credentials: "same-origin" }).then((res) => {
-      if (res && res.ok) { const copy = res.clone(); caches.open(CORE).then((c) => c.put("index.html", copy)); }
-      return res;
+      if (res && res.ok) {
+        const copy = res.clone();
+        caches.open(CORE).then((c) => c.put("index.html", copy)).catch(() => {});
+        return res;
+      }
+      /* non-OK: reject so the fallback serves the cached copy if available */
+      throw new Error("HTTP " + (res ? res.status : "?"));
     });
     net.catch(() => null); /* a late failure after the timeout is not an error */
     e.respondWith(
@@ -50,7 +62,10 @@ self.addEventListener("fetch", (e) => {
   if (url.origin === self.location.origin) {
     e.respondWith(
       caches.match(req, { ignoreSearch: true }).then((hit) => hit || fetch(req).then((res) => {
-        if (res && res.ok) { const copy = res.clone(); caches.open(CORE).then((c) => c.put(req, copy)); }
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(CORE).then((c) => c.put(req, copy)).catch(() => {});
+        }
         return res;
       }))
     );
@@ -61,9 +76,15 @@ self.addEventListener("fetch", (e) => {
     e.respondWith(
       caches.open(RUNTIME).then((cache) => cache.match(req).then((hit) => {
         const net = fetch(req).then((res) => {
-          if (res && (res.ok || res.type === "opaque")) cache.put(req, res.clone());
+          if (res && (res.ok || res.type === "opaque")) {
+            cache.put(req, res.clone()).catch(() => {});
+          }
           return res;
-        }).catch(() => hit);
+        }).catch((err) => {
+          /* fixed: only fall back to hit when it exists; otherwise re-throw so respondWith rejects properly instead of receiving undefined */
+          if (hit) return hit;
+          throw err;
+        });
         return hit || net;
       }))
     );
