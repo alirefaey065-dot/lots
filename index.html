@@ -1026,7 +1026,7 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
   var SETUP_KEY = "wh-standalone-v1";
   var LOCAL_KEY = "warehouse-lots-v2";
   var FB_BASE = "https://www.gstatic.com/firebasejs/10.14.1/";
-  var APP_VERSION = "gmail-2026.12.16";
+  var APP_VERSION = "gmail-2026.12.21";
   var RULES = [
     "rules_version = '2';",
     "service cloud.firestore {",
@@ -4282,7 +4282,7 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
     return '<svg class="trend" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="اتجاه نسبة الإصابة خلال آخر 6 شهور">' + g + "</svg>";
   }
   /* ---------- names printed under the signature lines ---------- */
-  var SIGN_KEYS = ["lots-sign-resp", "lots-sign-qm", "lots-sign-head"], SIGN_TITLES = ["المسؤول عن الإعداد", "مدير الجودة", "رئيس القطاع"];
+  var SIGN_KEYS = ["lots-sign-resp", "lots-sign-qm", "lots-sign-head"], SIGN_TITLES = ["المسؤول عن الإعداد", "مدير الجودة", "مدير قطاع الجودة"];
   function signGet(i) { try { return localStorage.getItem(SIGN_KEYS[i]) || ""; } catch (e) { return ""; } }
   function signHTML() {
     return '<div class="pr-sign">' + SIGN_TITLES.map(function (t, i) {
@@ -4291,7 +4291,7 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
     }).join("") + "</div>";
   }
   function signFields(box) {
-    box.innerHTML = '<p class="hint">أسماء التوقيع في الطباعة (تُحفظ على هذا الجهاز):</p>' + ["اسم المسؤول عن الإعداد", "اسم مدير الجودة", "اسم رئيس القطاع"].map(function (l, i) {
+    box.innerHTML = '<p class="hint">أسماء التوقيع في الطباعة (تُحفظ على هذا الجهاز):</p>' + ["اسم المسؤول عن الإعداد", "اسم مدير الجودة", "اسم مدير قطاع الجودة"].map(function (l, i) {
       return '<div class="field"><label>' + l + '</label><input type="text" maxlength="40" data-sg="' + i + '"></div>';
     }).join("");
     box.addEventListener("input", function (e) {
