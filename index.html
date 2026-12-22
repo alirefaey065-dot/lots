@@ -113,7 +113,6 @@ button:focus-visible, input:focus-visible, textarea:focus-visible,
 .s-clean { --cb: var(--clean-bg); --cf: var(--clean-fg); --cl: var(--clean-line); }
 .s-dead { --cb: var(--dead-bg); --cf: var(--dead-fg); --cl: var(--dead-line); }
 .s-live { --cb: var(--live-bg); --cf: var(--live-fg); --cl: var(--live-line); }
-.s-unchecked { --cb: var(--surface); --cf: var(--ink); --cl: var(--muted); }
 
 .wrap { max-width: 1120px; margin-inline: auto; display: grid; gap: 14px; }
 .wrap > *, main > * { min-width: 0; }
@@ -166,7 +165,6 @@ h1 { margin: 0; font-size: 26px; line-height: 1.2; font-weight: 700; text-wrap: 
 .chip.s-live .ic { color: var(--live-fg); }
 .chip.s-dead .ic { color: var(--dead-fg); }
 .chip.s-clean .ic { color: var(--clean-fg); }
-.chip.s-unchecked .ic { color: var(--muted); }
 .chip.s-live[aria-pressed="true"] { background: var(--live-bg); }
 .chip.s-dead[aria-pressed="true"] { background: var(--dead-bg); }
 .chip.s-clean[aria-pressed="true"] { background: var(--clean-bg); }
@@ -224,13 +222,12 @@ h1 { margin: 0; font-size: 26px; line-height: 1.2; font-weight: 700; text-wrap: 
 .c-date { font-size: 10px; font-weight: 500; white-space: nowrap; }
 .c-date.nodate { font-family: var(--font-body); opacity: .8; }
 .c-state { display: flex; align-items: center; gap: 4px; margin-top: auto; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
-.s-empty .c-state, .s-unchecked .c-state { font-weight: 600; }
+.s-empty .c-state { font-weight: 600; }
 .board[data-view="compact"] .cell {
   min-height: 34px; padding: 0; gap: 0; justify-content: center; align-items: center; border-width: 1px; border-radius: 6px;
 }
 .board[data-view="compact"] .c-id, .board[data-view="compact"] .c-date, .board[data-view="compact"] .c-word { display: none; }
 .board[data-view="compact"] .c-state { margin: 0; }
-.board[data-view="detail"] .s-unchecked .c-state .ic { display: none; }
 
 .sync { margin: 0; font-size: 12.5px; color: var(--muted); }
 
@@ -847,6 +844,12 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
         <input id="rep-day" type="date">
         <p class="hint" id="rep-day-hint"></p>
       </div>
+      <div class="field" id="rep-mapday-wrap">
+        <label for="rep-mapday">اعرض الخريطة الأساسية كما كانت في يوم</label>
+        <input id="rep-mapday" type="date">
+        <button type="button" class="btn small" id="rep-map-open">اعرض</button>
+        <p class="hint">بتفتح الخريطة الأساسية بنفس شكلها وحجمها، بس بحالة كل مرص كما كانت فعليًا حتى نهاية هذا اليوم.</p>
+      </div>
       <div id="rep-body" aria-live="polite"></div>
       <div class="field">
         <label for="rep-notes">ملاحظات التقرير</label>
@@ -1026,7 +1029,7 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
   var SETUP_KEY = "wh-standalone-v1";
   var LOCAL_KEY = "warehouse-lots-v2";
   var FB_BASE = "https://www.gstatic.com/firebasejs/10.14.1/";
-  var APP_VERSION = "gmail-2026.12.21";
+  var APP_VERSION = "gmail-2026.12.16";
   var RULES = [
     "rules_version = '2';",
     "service cloud.firestore {",
@@ -2286,8 +2289,8 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
   root.setAttribute("lang", "ar");
 
   /* helpers:start */
-  var WORD = { live: "حي", dead: "ميت", clean: "سليم", unchecked: "لم يُفحص", empty: "فاضي" };
-  var LONG = { live: "نشاط حي", dead: "نشاط ميت", clean: "سليم", unchecked: "لم يُفحص", empty: "فاضي" };
+  var WORD = { live: "حي", dead: "ميت", clean: "سليم", empty: "فاضي" };
+  var LONG = { live: "نشاط حي", dead: "نشاط ميت", clean: "سليم", empty: "فاضي" };
   var LIMITS = { cols: 30, parts: 6, rows: 20, lots: 1000 };
   var DEFAULT_LAYOUT = { cols: 14, parts: [{ id: 1, rows: 4 }, { id: 2, rows: 6 }], name: "" };
   var ORD = ["الأول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس"];
@@ -2400,11 +2403,10 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
   }
   function lotState(l) {
     if (!l) return "empty";
-    if (l.status) return l.status;
-    return l.produced || l.label || l.notes ? "unchecked" : "empty";
+    return l.status || "empty";
   }
   function summarize(lots, layout) {
-    var out = { live: 0, dead: 0, clean: 0, unchecked: 0, empty: 0, fum: 0, recheck: 0, old: 0, risk: 0, late: 0, nocapa: 0, held: 0, total: totalLots(layout) }, td = todayISO();
+    var out = { live: 0, dead: 0, clean: 0, empty: 0, fum: 0, recheck: 0, old: 0, risk: 0, late: 0, nocapa: 0, held: 0, total: totalLots(layout) }, td = todayISO();
     layout.parts.forEach(function (p) {
       for (var r = 1; r <= p.rows; r++) {
         for (var c = 1; c <= layout.cols; c++) {
@@ -2445,8 +2447,7 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
       return { tone: "live", text: "نشاط حشري حي في " + lotsText(c.live) + (fp.length ? " (" + fp.join("، ") + ")" : "") };
     }
     if (c.dead > 0) return { tone: "dead", text: "لا يوجد نشاط حي. حشرات ميتة في " + lotsText(c.dead) };
-    if (c.clean > 0) return { tone: "clean", text: "لا يوجد نشاط حشري. المرصات المفحوصة كلها سليمة." };
-    return { tone: "idle", text: "لم يُفحص أي مرص بعد." };
+    return { tone: "clean", text: "لا يوجد نشاط حشري. المرصات المفحوصة كلها سليمة." };
   }
   function validateLot(d) {
     var today = todayISO();
@@ -2507,7 +2508,7 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
     var out = ["الأرشيف (" + entriesText(rows.length) + ")"];
     rows.slice(0, limit).forEach(function (en) {
       var bits = [fmtDateTime(en.at), en.t === "clear" ? "تفريغ الخلية" : "حفظ"];
-      if (en.s) bits.push(LONG[en.s]); else if (en.t === "save") bits.push(LONG.unchecked);
+      if (en.s) bits.push(LONG[en.s]); else if (en.t === "save") bits.push(LONG.empty);
       if (en.l) bits.push(en.l);
       if (en.p) bits.push("إنتاج " + fmtDate(en.p));
       if (en.i) bits.push("فحص " + fmtDate(en.i));
@@ -2605,8 +2606,7 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
     if (fu && !fu.re) return { score: 0, why: [] };
     var sc = 0, why = [], d = l.inspected ? daysBetween(l.inspected, td) : null;
     if (fu) { sc += 70; why.push("انتهى التبخير"); }
-    if (st === "unchecked" || d === null) { sc += 30; why.push("لم يُفحص بعد"); }
-    else if (d > inspDays) { sc += Math.min(25, d - inspDays); why.push("بدون فحص " + daysText(d)); }
+    if (d !== null && d > inspDays) { sc += Math.min(25, d - inspDays); why.push("بدون فحص " + daysText(d)); }
     if (st === "dead" && d !== null && d <= 30) { sc += 15; why.push("نشاط ميت حديث"); }
     var nb = 0;
     [[0, 1], [0, -1], [1, 0], [-1, 0]].forEach(function (o) {
@@ -2626,7 +2626,6 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
     clean: { fill: "FFE0F0E4", font: "FF1A5A2F", line: "FF86BE97" },
     dead: { fill: "FFFAE9C8", font: "FF6F4300", line: "FFDCAE55" },
     live: { fill: "FFF9D9D5", font: "FF92170E", line: "FFE3897F" },
-    unchecked: { fill: "FFFFFFFF", font: "FF131E28", line: "FF566573" },
     empty: { fill: "FFF3F5F7", font: "FF566573", line: "FFCFD6DC" }
   };
   var XL_BLUE = "FF1F55A3", XL_INK = "FF131E28", XL_MUTED = "FF566573", XL_FONT = "Arial";
@@ -2683,7 +2682,7 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
     sub.font = { name: XL_FONT, size: 11, color: { argb: XL_MUTED } };
     sub.alignment = { horizontal: "right", vertical: "middle" };
 
-    ["live", "dead", "clean", "unchecked", "empty"].forEach(function (st, i) {
+    ["live", "dead", "clean", "empty"].forEach(function (st, i) {
       var lc = ws.getCell(3, 2 + i), pal = XL[st];
       lc.value = LONG[st] + " (" + counts[st] + ")";
       lc.fill = xlSolid(pal.fill);
@@ -2809,7 +2808,7 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
       var en = it.en, pIdx = -1;
       L.parts.forEach(function (p, i) { if (p.id === it.k.pid) pIdx = i; });
       var who = en.by ? (d.names.get(en.by) || "مستخدم") : "";
-      var vals3 = [xlDateTime(en.at), pIdx >= 0 ? partTitle(pIdx) : "جزء محذوف", it.k.r, it.k.c, en.l, en.t === "clear" ? "تفريغ الخلية" : "حفظ", xlDate(en.p), en.s ? WORD[en.s] : (en.t === "save" ? WORD.unchecked : ""), xlDate(en.i), en.n, who, xlDate(expOf(en.p)), en.k || ""];
+      var vals3 = [xlDateTime(en.at), pIdx >= 0 ? partTitle(pIdx) : "جزء محذوف", it.k.r, it.k.c, en.l, en.t === "clear" ? "تفريغ الخلية" : "حفظ", xlDate(en.p), en.s ? WORD[en.s] : (en.t === "save" ? WORD.empty : ""), xlDate(en.i), en.n, who, xlDate(expOf(en.p)), en.k || ""];
       vals3.forEach(function (v, i) {
         var cl = as.getCell(m, i + 1);
         cl.value = v === "" ? null : v;
@@ -2836,7 +2835,7 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
     clean: svgIc('<circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5 8.3l2.1 2.1 3.9-4.3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>'),
     dead: svgIc('<circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.6 5.6l4.8 4.8M10.4 5.6l-4.8 4.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>'),
     live: svgIc('<circle class="pulse" cx="8" cy="8" r="6.6" fill="currentColor" fill-opacity="0.28"/><circle cx="8" cy="8" r="3.3" fill="currentColor"/>'),
-    unchecked: svgIc('<circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2.4 2.2"/>')
+    empty: svgIc('<circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2.4 2.2"/>')
   };
   var TRASH = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3"/></svg>';
   var XLSX_URL = "https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.3.0/exceljs.min.js";
@@ -2873,7 +2872,7 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
     update: false
   };
   var store = null, userCap = null, downloadsCap = null, editing = null, saving = false;
-  var toastTimer = 0, lastSig = "", archTok = 0, exporting = false, excelPromise = null;
+  var toastTimer = 0, lastSig = "", archTok = 0, exporting = false, excelPromise = null, histAsOf = null;
   var FLASH_MS = 12000, flashUntil = {}, flashT = 0, watching = false, chTok = 0, chT = 0;
 
   function openDlg(d) { if (d.showModal) d.showModal(); else d.setAttribute("open", ""); }
@@ -2928,6 +2927,7 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
     return any;
   }
   function bannerInfo() {
+    if (histAsOf) return { tone: "warn", text: "بتشوف حالة المخزن كما كانت حتى نهاية يوم " + fmtDate(histAsOf.date) + ". نسخة للعرض فقط، لا يمكن التعديل منها.", act: "exit-hist", actLabel: "رجوع للحالة الحالية" };
     if (state.fatal) return { tone: "warn", text: state.fatal };
     if (state.update) return { tone: "warn", text: "يتوفر إصدار جديد من البرنامج. حدّث الآن لتحصل على آخر التعديلات.", act: "reload", actLabel: "تحديث الآن" };
     if (state.mode === "local") return { tone: "note", text: "ما تسجله محفوظ على هذا الجهاز فقط ولن يظهر على أجهزة أخرى. اربط المزامنة لمشاركته.", act: "open-sync", actLabel: "ربط المزامنة" };
@@ -2950,8 +2950,11 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
   }
   function cellHTML(p, pi, r, c) {
     if (state.loading) return '<button type="button" class="cell s-empty skel" disabled tabindex="-1" aria-hidden="true"></button>';
-    var key = lotKey(p.id, r, c), l = state.lots.get(key), st = lotState(l), fu = st === "live" ? fumInfo(l, todayISO()) : null, ag = lotAge(l, todayISO()), od = st !== "empty" && ag !== null && ag >= fifoDays, rk = riskInfo(state.lots, p.id, r, c, todayISO()), rl = rk && rk.score >= 60 ? "hi" : rk && rk.score >= 35 ? "mid" : "", ld = lateDays(l, todayISO());
-    var dim = state.filter !== "all" && state.filter !== st && !(state.filter === "recheck" && fu && fu.re) && !(state.filter === "old" && od) && !(state.filter === "risk" && rl) && !(state.filter === "late" && ld !== null) && !(state.filter === "held" && isHeld(key, l));
+    var key = lotKey(p.id, r, c), lotsSrc = histAsOf ? histAsOf.lots : state.lots, refDate = histAsOf ? histAsOf.date : todayISO();
+    var l = lotsSrc.get(key), st = lotState(l), fu = st === "live" ? fumInfo(l, refDate) : null, ag = lotAge(l, refDate), od = st !== "empty" && ag !== null && ag >= fifoDays, rk = riskInfo(lotsSrc, p.id, r, c, refDate), rl = rk && rk.score >= 60 ? "hi" : rk && rk.score >= 35 ? "mid" : "", ld = lateDays(l, refDate);
+    var dim = histAsOf
+      ? state.filter !== "all" && state.filter !== st
+      : state.filter !== "all" && state.filter !== st && !(state.filter === "recheck" && fu && fu.re) && !(state.filter === "old" && od) && !(state.filter === "risk" && rl) && !(state.filter === "late" && ld !== null) && !(state.filter === "held" && isHeld(key, l));
     var hasLabel = !!(l && l.label);
     var aria = partTitle(pi) + "، الصف " + r + "، العمود " + c + (hasLabel ? "، " + l.label : "") + "، " + (l && l.produced ? "تاريخ الإنتاج " + fmtDate(l.produced) + "، " : "") + LONG[st] + (fu ? "، " + fumText(fu) : "") + (od ? "، عمر المرص " + daysText(ag) : "") + (rl ? "، أولوية فحص " + (rl === "hi" ? "عالية" : "متوسطة") : "");
     var body = hasLabel ? '<span class="c-id">' + esc(l.label) + "</span>" : '<span class="c-id num">' + r + "-" + c + "</span>";
@@ -2963,7 +2966,9 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
     body += '<span class="c-state">' + (ICON[st] || "") + '<span class="c-word">' + WORD[st] + "</span></span>";
     if (fu) body += '<span class="c-fum">' + (fu.re ? "أعد الفحص" : "تبخير: " + daysText(fu.left)) + "</span>";
     if (od) body += '<span class="c-old">قديم: ' + daysText(ag) + "</span>";
-    return '<button type="button" class="cell s-' + st + '" data-key="' + key + '"' + (dim ? ' data-dim="1"' : "") + (fu ? ' data-fum="' + (fu.re ? "re" : "fum") + '"' : "") + (od ? ' data-old="1"' : "") + (rl ? ' data-risk="' + rl + '"' : "") + (flashUntil[key] > Date.now() ? ' data-new="1"' : "") + ' aria-label="' + esc(aria) + '">' + body + "</button>";
+    return histAsOf
+      ? '<button type="button" class="cell s-' + st + '"' + (dim ? ' data-dim="1"' : "") + (fu ? ' data-fum="' + (fu.re ? "re" : "fum") + '"' : "") + (od ? ' data-old="1"' : "") + (rl ? ' data-risk="' + rl + '"' : "") + ' disabled tabindex="-1" aria-label="' + esc(aria) + '">' + body + "</button>"
+      : '<button type="button" class="cell s-' + st + '" data-key="' + key + '"' + (dim ? ' data-dim="1"' : "") + (fu ? ' data-fum="' + (fu.re ? "re" : "fum") + '"' : "") + (od ? ' data-old="1"' : "") + (rl ? ' data-risk="' + rl + '"' : "") + (flashUntil[key] > Date.now() ? ' data-new="1"' : "") + ' aria-label="' + esc(aria) + '">' + body + "</button>";
   }
   function boardHTML() {
     var L = state.layout, out = [];
@@ -2981,11 +2986,23 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
     });
     return out.join("");
   }
+  function summarizeHist(lotsMap, layout) {
+    var out = { live: 0, dead: 0, clean: 0, empty: 0, fum: 0, recheck: 0, old: 0, risk: 0, late: 0, nocapa: 0, held: 0, total: totalLots(layout) };
+    layout.parts.forEach(function (p) {
+      for (var r = 1; r <= p.rows; r++) {
+        for (var c = 1; c <= layout.cols; c++) {
+          var st = lotState(lotsMap.get(lotKey(p.id, r, c)));
+          if (out[st] !== undefined) out[st]++;
+        }
+      }
+    });
+    return out;
+  }
   function render() {
-    var sig = JSON.stringify([state.layout, Array.from(state.lots.entries()), state.filter, state.view, state.loading, state.slow, state.fatal, state.mode, state.canWrite, todayISO(), fifoDays, inspDays, climateWarn, cpLoaded ? cpList.length + ":" + cpList.filter(function (r) { return r.rel; }).length : -1, whNameOf(whActive), state.update]);
+    var sig = JSON.stringify([state.layout, Array.from(state.lots.entries()), state.filter, state.view, state.loading, state.slow, state.fatal, state.mode, state.canWrite, todayISO(), fifoDays, inspDays, climateWarn, cpLoaded ? cpList.length + ":" + cpList.filter(function (r) { return r.rel; }).length : -1, whNameOf(whActive), state.update, histAsOf ? histAsOf.date : ""]);
     if (sig === lastSig) return;
     lastSig = sig;
-    var L = state.layout, c = summarize(state.lots, L);
+    var L = state.layout, c = histAsOf ? summarizeHist(histAsOf.lots, L) : summarize(state.lots, L);
     elEyebrow.textContent = (whNameOf(whActive) || L.name || "المخزن") + " · " + lotsText(c.total) + " ▾";
 
     var h = state.loading ? { tone: "idle", text: "جارٍ تحميل المرصات…" } : headline(c);
@@ -2995,14 +3012,13 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
     if (state.loading) {
       elChips.innerHTML = "";
     } else {
-      if ((state.filter === "unchecked" || state.filter === "empty" || state.filter === "recheck" || state.filter === "old" || state.filter === "risk" || state.filter === "late" || state.filter === "held") && c[state.filter] === 0) state.filter = "all";
+      if ((state.filter === "empty" || state.filter === "recheck" || state.filter === "old" || state.filter === "risk" || state.filter === "late" || state.filter === "held") && c[state.filter] === 0) state.filter = "all";
       var defs = [["all", "الكل", c.total, ""], ["live", "نشاط حي", c.live, "live"], ["dead", "نشاط ميت", c.dead, "dead"], ["clean", "سليم", c.clean, "clean"]];
       if (c.recheck) defs.splice(2, 0, ["recheck", "مطلوب إعادة فحص", c.recheck, "live"]);
       if (c.old) defs.push(["old", "قديم", c.old, ""]);
       if (c.risk) defs.push(["risk", "أولوية فحص", c.risk, ""]);
       if (c.late) defs.push(["late", "فحص متأخر", c.late, ""]);
       if (c.held) defs.push(["held", "محجوز", c.held, ""]);
-      if (c.unchecked) defs.push(["unchecked", "لم يُفحص", c.unchecked, "unchecked"]);
       if (c.empty) defs.push(["empty", "فاضي", c.empty, "empty"]);
       elChips.innerHTML = defs.map(function (d) {
         return '<button type="button" class="chip' + (d[3] ? " s-" + d[3] : "") + '" data-f="' + d[0] + '" aria-pressed="' + (state.filter === d[0]) + '">' +
@@ -3016,9 +3032,9 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
     viewBtns.forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-view") === state.view)); });
 
     renderBanner();
-    btnSettings.disabled = state.loading;
+    btnSettings.disabled = state.loading || !!histAsOf;
     btnSettings.hidden = state.canWrite === false;
-    btnExport.disabled = state.loading || exporting;
+    btnExport.disabled = state.loading || exporting || !!histAsOf;
   }
   function paintSync() {
     elSync.textContent = state.mode === "db" && state.syncedAt
@@ -3266,10 +3282,9 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
   };
 
   /* ---------- lot sheet and its archive ---------- */
-  /* "لم يُفحص" is intentionally NOT a choice here (removed on purpose). The filter below keeps it out even if it is added to the list by mistake. */
-  var SEG = [["clean", "سليم"], ["dead", "نشاط ميت"], ["live", "نشاط حي"]].filter(function (o) { return o[0] !== "unchecked"; });
+  var SEG = [["clean", "سليم"], ["dead", "نشاط ميت"], ["live", "نشاط حي"]];
   $("seg").innerHTML = SEG.map(function (o) {
-    var v = o[0] === "unchecked" ? "" : o[0];
+    var v = o[0];
     return '<label class="seg-opt s-' + o[0] + '"><input type="radio" id="st-' + o[0] + '" name="status" value="' + v + '"><span class="seg-face">' + ICON[o[0]] + "<span>" + o[1] + "</span></span></label>";
   }).join("");
 
@@ -3290,7 +3305,7 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
     btnSave.textContent = on ? "جارٍ الحفظ…" : "حفظ";
   }
   function entryHTML(en, names) {
-    var st = en.s || "unchecked";
+    var st = en.s || "empty";
     var pill = '<span class="pill s-' + st + '">' + ICON[st] + "<span>" + LONG[st] + "</span></span>";
     var bits = [];
     if (en.l) bits.push("<span>المرص: " + esc(en.l) + "</span>");
@@ -3349,7 +3364,6 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
     $("f-label").value = l ? l.label : "";
     $("f-notes").value = l ? l.notes : "";
     setStatus(l ? l.status : "");
-    syncUncheckedFields();
     paintAge();
     paintFum();
     hideErr($("lot-err"));
@@ -3365,16 +3379,9 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
   $("f-produced").addEventListener("input", paintAge);
   $("f-inspected").addEventListener("input", function () { if (editing) editing.touched = true; });
   $("f-sacks").addEventListener("input", function () { if (editing) editing.sacksTouched = true; });
-  function syncUncheckedFields() {
-    var on = !!dlgLot.querySelector("#st-unchecked:checked");
-    $("f-sacks").disabled = on;
-    $("f-inspected").disabled = on;
-    if (on) { $("f-sacks").value = ""; $("f-inspected").value = ""; }
-  }
   $("seg").addEventListener("change", function () {
     var st = checkedStatus();
     if (editing && st && st !== editing.savedStatus && !editing.touched) { $("f-inspected").value = todayISO(); if (!editing.sacksTouched) $("f-sacks").value = ""; }
-    syncUncheckedFields();
   });
   $("arch-body").addEventListener("click", function (e) {
     if (e.target.closest("[data-arch-all]") && editing) loadArchive(editing.key, true);
@@ -3729,7 +3736,7 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
     if (!rd.list.length) { box.innerHTML = '<p class="fine">لا توجد مرصات مطلوب فحصها بهذا الاختيار.</p>'; return; }
     if (over) { box.innerHTML = "<p><b>خلصت الجولة.</b></p><p>سليم " + rd.done.clean + " · ميت " + rd.done.dead + " · حي " + rd.done.live + " · متخطى " + rd.skip + "</p>"; return; }
     var l = state.lots.get(it.key) || {};
-    box.innerHTML = '<p class="rd-pos">' + esc(partName(it.pid)) + " · صف " + it.r + " · عمود " + it.c + '</p><p class="rd-lot">' + esc(l.label || "بدون اسم") + '</p><p class="fine">' + (l.produced ? "إنتاج " + fmtDate(l.produced) + " · " : "") + (l.inspected ? "آخر فحص " + fmtDate(l.inspected) : "لم يُفحص") + " · " + WORD[lotState(l)] + "</p>";
+    box.innerHTML = '<p class="rd-pos">' + esc(partName(it.pid)) + " · صف " + it.r + " · عمود " + it.c + '</p><p class="rd-lot">' + esc(l.label || "بدون اسم") + '</p><p class="fine">' + (l.produced ? "إنتاج " + fmtDate(l.produced) + " · " : "") + (l.inspected ? "آخر فحص " + fmtDate(l.inspected) : "—") + " · " + WORD[lotState(l)] + "</p>";
   }
   function startRound(late) {
     rd.list = roundList(late); rd.i = 0; rd.done = { clean: 0, dead: 0, live: 0 }; rd.skip = 0; rd.busy = false;
@@ -4130,6 +4137,31 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
       (sec.rows.length > cap ? '<p class="fine">والباقي (' + (sec.rows.length - cap) + ') في ملف الإكسل.</p>' : "");
   }
   function repIds(r) { return r.items.map(function (it) { return it.en.by; }).concat(r.moves.map(function (m) { return m.en.by; })); }
+  function dayEndISO(dateStr) {
+    var d = new Date(dateStr + "T23:59:59.999");
+    return isNaN(d.getTime()) ? "" : d.toISOString();
+  }
+  function lotsAsOf(archive, cutoff) {
+    var m = new Map();
+    if (!archive || !cutoff) return m;
+    archive.forEach(function (list, key) {
+      var latest = null;
+      (list || []).map(normalizeEntry).forEach(function (en) {
+        if (!en.at || en.at > cutoff) return;
+        if (!latest || en.at > latest.at) latest = en;
+      });
+      if (latest && latest.t !== "clear") {
+        m.set(key, { label: latest.l, produced: latest.p, status: latest.s, inspected: latest.i, sacks: latest.k, notes: latest.n });
+      }
+    });
+    return m;
+  }
+  function syncRepMapDay() {
+    var rg = repRange(), inp = $("rep-mapday");
+    if (!rg) return;
+    inp.min = rg.from; inp.max = rg.to;
+    if (!inp.value || inp.value < rg.from || inp.value > rg.to) inp.value = rg.to;
+  }
   function paintReport() {
     if (!repArchive) return;
     var box = $("rep-body"), xl = $("rep-xl"), rg = repRange();
@@ -4282,7 +4314,7 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
     return '<svg class="trend" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="اتجاه نسبة الإصابة خلال آخر 6 شهور">' + g + "</svg>";
   }
   /* ---------- names printed under the signature lines ---------- */
-  var SIGN_KEYS = ["lots-sign-resp", "lots-sign-qm", "lots-sign-head"], SIGN_TITLES = ["المسؤول عن الإعداد", "مدير الجودة", "مدير قطاع الجودة"];
+  var SIGN_KEYS = ["lots-sign-resp", "lots-sign-qm", "lots-sign-head"], SIGN_TITLES = ["المسؤول عن الإعداد", "مدير الجودة", "رئيس القطاع"];
   function signGet(i) { try { return localStorage.getItem(SIGN_KEYS[i]) || ""; } catch (e) { return ""; } }
   function signHTML() {
     return '<div class="pr-sign">' + SIGN_TITLES.map(function (t, i) {
@@ -4291,7 +4323,7 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
     }).join("") + "</div>";
   }
   function signFields(box) {
-    box.innerHTML = '<p class="hint">أسماء التوقيع في الطباعة (تُحفظ على هذا الجهاز):</p>' + ["اسم المسؤول عن الإعداد", "اسم مدير الجودة", "اسم مدير قطاع الجودة"].map(function (l, i) {
+    box.innerHTML = '<p class="hint">أسماء التوقيع في الطباعة (تُحفظ على هذا الجهاز):</p>' + ["اسم المسؤول عن الإعداد", "اسم مدير الجودة", "اسم رئيس القطاع"].map(function (l, i) {
       return '<div class="field"><label>' + l + '</label><input type="text" maxlength="40" data-sg="' + i + '"></div>';
     }).join("");
     box.addEventListener("input", function (e) {
@@ -4556,6 +4588,7 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
     $("rep-day-wrap").hidden = repMode !== "week";
     loadRepNotes();
     paintReport();
+    syncRepMapDay();
   }
   $("btn-report").addEventListener("click", function () {
     if (state.loading || !store) { toast("انتظر تحميل البيانات"); return; }
@@ -4569,13 +4602,21 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
     openDlg($("dlg-rep"));
     var loads = [store.getAllArchive()];
     if (store.listFum) loads.push(loadFumLog().then(null, function () { /* use what is loaded */ }));
-    Promise.all(loads).then(function (res) { repArchive = res[0]; paintReport(); }, function () {
+    Promise.all(loads).then(function (res) { repArchive = res[0]; paintReport(); syncRepMapDay(); }, function () {
       $("rep-body").innerHTML = '<p class="fine">تعذّر تحميل البيانات. حاول مرة أخرى.</p>';
     });
   });
   $("rep-mode").addEventListener("click", function (e) { var b = e.target.closest("[data-mode]"); if (b) setRepMode(b.getAttribute("data-mode")); });
-  $("rep-month").addEventListener("input", function () { loadRepNotes(); paintReport(); });
-  $("rep-day").addEventListener("input", function () { loadRepNotes(); paintReport(); });
+  $("rep-month").addEventListener("input", function () { loadRepNotes(); paintReport(); syncRepMapDay(); });
+  $("rep-day").addEventListener("input", function () { loadRepNotes(); paintReport(); syncRepMapDay(); });
+  $("rep-map-open").addEventListener("click", function () {
+    var rg = repRange();
+    if (!rg || !repArchive || !state.layout) { toast("البيانات لسه بتتحمّل، حاول تاني بعد شوية"); return; }
+    syncRepMapDay();
+    histAsOf = { date: $("rep-mapday").value, lots: lotsAsOf(repArchive, dayEndISO($("rep-mapday").value)) };
+    closeDlg($("dlg-rep"));
+    render();
+  });
   $("rep-xl").addEventListener("click", exportMonthReport);
   $("rep-close").addEventListener("click", function () { closeDlg($("dlg-rep")); });
 
@@ -4617,7 +4658,7 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
         ws.getRow(1).height = 30;
         rows.forEach(function (en, ri) {
           var n = ri + 2, who = en.by ? (names.get(en.by) || "مستخدم") : "";
-          var vals = [xlDateTime(en.at), en.t === "clear" ? "تفريغ الخلية" : "حفظ", en.l, xlDate(en.p), en.s ? WORD[en.s] : (en.t === "save" ? WORD.unchecked : ""), xlDate(en.i), en.n, who, xlDate(expOf(en.p)), en.k || ""];
+          var vals = [xlDateTime(en.at), en.t === "clear" ? "تفريغ الخلية" : "حفظ", en.l, xlDate(en.p), en.s ? WORD[en.s] : (en.t === "save" ? WORD.empty : ""), xlDate(en.i), en.n, who, xlDate(expOf(en.p)), en.k || ""];
           vals.forEach(function (v, i) {
             var cl = ws.getCell(n, i + 1);
             cl.value = v === "" ? null : v;
@@ -4715,6 +4756,7 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
   btnExport.addEventListener("click", exportExcel);
   elBanner.addEventListener("click", function (e) {
     var b = e.target.closest("[data-act]");
+    if (b && b.getAttribute("data-act") === "exit-hist") { histAsOf = null; render(); return; }
     if (b && b.getAttribute("data-act") === "reload") { location.reload(); return; }
     if (b && b.getAttribute("data-act") === "open-changes") { openDlg($("dlg-changes")); loadChanges(); return; }
     if (b && b.getAttribute("data-act") === "open-sync" && window.__standalone) { window.__standalone.openSync(); return; }
