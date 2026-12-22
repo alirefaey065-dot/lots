@@ -1029,7 +1029,7 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
   var SETUP_KEY = "wh-standalone-v1";
   var LOCAL_KEY = "warehouse-lots-v2";
   var FB_BASE = "https://www.gstatic.com/firebasejs/10.14.1/";
-  var APP_VERSION = "gmail-2026.12.16";
+  var APP_VERSION = "gmail-2026.12.22";
   var RULES = [
     "rules_version = '2';",
     "service cloud.firestore {",
@@ -4115,8 +4115,6 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
       rows: r.buckets.map(function (b) { return [b.label, b.total, b.sacks, b.live, b.dead, b.clean, b.fum]; }) });
     out.push({ t: "حسب الجزء", heads: ["الجزء", "فحوصات", "الأجولة", "حي", "ميت", "سليم", "نسبة الإصابة"],
       rows: Object.keys(r.parts).map(function (pid) { var p = r.parts[pid]; return [partName(pid), p.total, p.sacks, p.live, p.dead, p.clean, pctText(p.live + p.dead, p.total)]; }) });
-    out.push({ t: "الفحوصات خلال الفترة", heads: ["تاريخ الفحص", "المرص", "الموقع", "الحالة", "الأجولة", "تاريخ الإنتاج", "ملاحظات", "بواسطة"],
-      rows: r.items.map(function (it) { return [fmtDate(it.en.i), it.en.l || "بدون اسم", pos(it.k), WORD[it.en.s], it.en.k || "", it.en.p ? fmtDate(it.en.p) : "", it.en.n, repWho(r, it.en.by)]; }) });
     out.push({ t: "مرصات بنشاط حي", heads: ["المرص", "الموقع", "تاريخ الفحص", "الأجولة", "التبخير", "ملاحظات"],
       rows: r.lives.map(function (it) {
         var fz = (flList || []).filter(function (f) { return f.lot === it.k && f.d >= it.en.i; }).sort(function (a, b) { return a.d < b.d ? -1 : 1; })[0];
@@ -4136,7 +4134,7 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
       rows.map(function (rw) { return "<tr>" + rw.map(function (v) { return "<td>" + esc(String(v == null ? "" : v)) + "</td>"; }).join("") + "</tr>"; }).join("") + "</tbody></table></div>" +
       (sec.rows.length > cap ? '<p class="fine">والباقي (' + (sec.rows.length - cap) + ') في ملف الإكسل.</p>' : "");
   }
-  function repIds(r) { return r.items.map(function (it) { return it.en.by; }).concat(r.moves.map(function (m) { return m.en.by; })); }
+  function repIds(r) { return r.moves.map(function (m) { return m.en.by; }); }
   function dayEndISO(dateStr) {
     var d = new Date(dateStr + "T23:59:59.999");
     return isNaN(d.getTime()) ? "" : d.toISOString();
@@ -4232,10 +4230,6 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
             var c = sh.getCell(ri + 2, i + 1);
             c.value = v === "" || v === null || v === undefined ? null : v;
             xlBody(c, /ملاحظات|الإجراء|الانحراف|التبخير|الموقع/.test(sec.heads[i]), false);
-            if (sec.heads[i] === "الحالة") {
-              var key = v === "حي" ? "live" : v === "ميت" ? "dead" : v === "سليم" ? "clean" : "";
-              if (key) { c.fill = xlSolid(XL[key].fill); c.font = { name: XL_FONT, size: 11, bold: true, color: { argb: XL[key].font } }; }
-            }
           });
         });
         sh.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: sec.heads.length } };
@@ -4314,7 +4308,7 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
     return '<svg class="trend" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="اتجاه نسبة الإصابة خلال آخر 6 شهور">' + g + "</svg>";
   }
   /* ---------- names printed under the signature lines ---------- */
-  var SIGN_KEYS = ["lots-sign-resp", "lots-sign-qm", "lots-sign-head"], SIGN_TITLES = ["المسؤول عن الإعداد", "مدير الجودة", "رئيس القطاع"];
+  var SIGN_KEYS = ["lots-sign-resp", "lots-sign-qm", "lots-sign-head"], SIGN_TITLES = ["المسؤول عن الإعداد", "مدير الجودة", "مدير القطاع"];
   function signGet(i) { try { return localStorage.getItem(SIGN_KEYS[i]) || ""; } catch (e) { return ""; } }
   function signHTML() {
     return '<div class="pr-sign">' + SIGN_TITLES.map(function (t, i) {
@@ -4323,7 +4317,7 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
     }).join("") + "</div>";
   }
   function signFields(box) {
-    box.innerHTML = '<p class="hint">أسماء التوقيع في الطباعة (تُحفظ على هذا الجهاز):</p>' + ["اسم المسؤول عن الإعداد", "اسم مدير الجودة", "اسم رئيس القطاع"].map(function (l, i) {
+    box.innerHTML = '<p class="hint">أسماء التوقيع في الطباعة (تُحفظ على هذا الجهاز):</p>' + ["اسم المسؤول عن الإعداد", "اسم مدير الجودة", "اسم مدير القطاع"].map(function (l, i) {
       return '<div class="field"><label>' + l + '</label><input type="text" maxlength="40" data-sg="' + i + '"></div>';
     }).join("");
     box.addEventListener("input", function (e) {
