@@ -378,6 +378,26 @@ body::after { content: ""; position: fixed; inset: env(safe-area-inset-top, 0px)
   .pr-sign div { padding-top: 6px; border-top: 1px solid #111; margin-top: 34px; }
   .pr-foot { margin-top: 18px; font-size: 10px; text-align: center; }
   .pr-sign b { font-size: 13px; }
+  .pr-keep, .pr-mapbox { break-inside: avoid; }
+  .pr-leg { margin: 0 0 4px; font-size: 11px; }
+  .pr-sw { display: inline-block; width: 11px; height: 11px; margin-inline-end: 3px; border: 1px solid #555; vertical-align: -1px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .pr-ph { margin: 6px 0 2px; font-size: 12px; }
+  .pr-map { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 2px; }
+  .pr-map col.pr-rn { width: 20px; }
+  .pr-map th { padding: 0; font-size: 0.95em; font-weight: 700; text-align: center; }
+  .pr-map td { height: var(--rh, 34px); padding: 1px; text-align: center; vertical-align: middle; line-height: 1.2; overflow-wrap: anywhere; border: 1px solid #555; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .pr-map td b, .pr-map td span, .pr-map td i { display: block; font-style: normal; }
+  .pr-map td.pm-empty { border-color: #ccc; }
+  .pr-map td.pm-clean { border-color: #1A5A2F; }
+  .pr-map td.pm-dead { border: 1.5px dashed #6F4300; }
+  .pr-map td.pm-live { border: 2px solid #111; }
+  .pm-live { background: #F9D9D5; }
+  .pm-dead { background: #FAE9C8; }
+  .pm-clean { background: #E0F0E4; }
+  .pm-empty { background: #fff; }
+  .pr-aisle { margin: 5px 0; padding: 1px 0; text-align: center; font-size: 10px; border: 1px solid #999; background: #eee; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .pr-fine { margin: 3px 0 0; font-size: 10px; }
+  #print-area h2, #print-area h3 { break-after: avoid; }
 }
 .top-actions .icon-btn { position: relative; background: color-mix(in srgb, currentColor 10%, transparent); }
 #btn-plan { color: #d97706; }
@@ -848,7 +868,7 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
         <label for="rep-mapday">اعرض الخريطة الأساسية كما كانت في يوم</label>
         <input id="rep-mapday" type="date">
         <button type="button" class="btn small" id="rep-map-open">اعرض</button>
-        <p class="hint">بتفتح الخريطة الأساسية بنفس شكلها وحجمها، بس بحالة كل مرص كما كانت فعليًا حتى نهاية هذا اليوم.</p>
+        <p class="hint">بتفتح الخريطة الأساسية بنفس شكلها وحجمها، بس بحالة كل مرص كما كانت فعليًا حتى نهاية هذا اليوم. ونفس اليوم ده بتتطبع خريطته مع التقرير (أسبوعي أو شهري).</p>
       </div>
       <div id="rep-body" aria-live="polite"></div>
       <div class="field">
@@ -1029,7 +1049,7 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
   var SETUP_KEY = "wh-standalone-v1";
   var LOCAL_KEY = "warehouse-lots-v2";
   var FB_BASE = "https://www.gstatic.com/firebasejs/10.14.1/";
-  var APP_VERSION = "gmail-2026.12.22";
+  var APP_VERSION = "gmail-2026.12.23";
   var RULES = [
     "rules_version = '2';",
     "service cloud.firestore {",
@@ -4160,6 +4180,39 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
     inp.min = rg.from; inp.max = rg.to;
     if (!inp.value || inp.value < rg.from || inp.value > rg.to) inp.value = rg.to;
   }
+  /* the warehouse map as it stood on the day picked in the report, drawn for paper: every lot gets a colour AND its state word, so it still reads in black and white */
+  function repMapPrintHTML() {
+    var L = state.layout;
+    if (!L || !L.parts || !L.parts.length || !repArchive) return "";
+    syncRepMapDay();
+    var td = todayISO(), want = $("rep-mapday").value || td, day = want > td ? td : want;
+    var lots = day === td ? state.lots : lotsAsOf(repArchive, dayEndISO(day)), cnt = summarizeHist(lots, L);
+    var fs = Math.max(5, Math.min(10, Math.floor(662 / L.cols / 5))), dates = L.cols <= 16, rowPx = Math.round(fs * 1.25 * (dates ? 3 : 2) + 8), rowsAll = 0;
+    L.parts.forEach(function (p) { rowsAll += p.rows; });
+    var keep = rowsAll * (rowPx + 2) + L.parts.length * 70 + 90 <= 900;
+    var h = '<div class="' + (keep ? "pr-keep" : "") + '"><h2>' + (day === td ? "خريطة المخزن اليوم " + fmtDate(day) + " (الحالة الحالية)" : "خريطة المخزن كما كانت في نهاية يوم " + fmtDate(day)) + "</h2>";
+    h += '<p class="pr-leg">' + [["live", "نشاط حي"], ["dead", "نشاط ميت"], ["clean", "سليم"], ["empty", "فاضي"]].map(function (x) {
+      return '<span class="pr-sw pm-' + x[0] + '"></span>' + x[1] + " <b>" + cnt[x[0]] + "</b>";
+    }).join(" · ") + " · الإجمالي <b>" + cnt.total + "</b></p>";
+    L.parts.forEach(function (p, pi) {
+      if (pi > 0) h += '<div class="pr-aisle">ممر</div>';
+      h += '<div class="pr-mapbox"><h3 class="pr-ph">' + partTitle(pi) + " · " + rowsText(p.rows) + " × " + L.cols + '</h3><table class="pr-map" style="font-size:' + fs + "px;--rh:" + rowPx + 'px"><colgroup><col class="pr-rn"></colgroup><tr><th></th>';
+      for (var c = 1; c <= L.cols; c++) h += "<th>" + c + "</th>";
+      h += "</tr>";
+      for (var r = 1; r <= p.rows; r++) {
+        h += "<tr><th>" + r + "</th>";
+        for (c = 1; c <= L.cols; c++) {
+          var l = lots.get(lotKey(p.id, r, c)), st = lotState(l);
+          if (st === "empty" || !WORD[st]) { h += '<td class="pm-empty"></td>'; continue; }
+          h += '<td class="pm-' + st + '"><b>' + esc(l.label || r + "-" + c) + "</b><span>" + WORD[st] + "</span>" + (dates && l.produced ? "<i>" + fmtDate(l.produced, true) + "</i>" : "") + "</td>";
+        }
+        h += "</tr>";
+      }
+      h += "</table></div>";
+    });
+    if (day !== td) h += '<p class="pr-fine">الحالة معاد بناؤها من سجل تعديلات كل مرص حتى نهاية هذا اليوم.</p>';
+    return h + "</div>";
+  }
   function paintReport() {
     if (!repArchive) return;
     var box = $("rep-body"), xl = $("rep-xl"), rg = repRange();
@@ -4561,6 +4614,7 @@ body.viewer #btn-export, body.viewer #btn-arch-xl, body.viewer #fl-xl, body.view
     h += '<h2>ملخص الفترة</h2><table class="pr-t">' + th(["عدد الفحوصات", "عدد الأجولة المفحوصة", "سليم", "نشاط ميت", "نشاط حي", "نسبة الإصابة (حي + ميت)", "نسبة النشاط الحي"]) + td([r.total, r.sacks, r.clean, r.dead, r.live, pctText(r.live + r.dead, r.total), pctText(r.live, r.total)]) + "</table>";
     h += "<h2>ملخص ما حدث</h2><ul>" + repSummaryLines(r).map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>";
     if (r.mode === "month") h += "<h2>اتجاه آخر 6 شهور</h2>" + trendSVG(repArchive, r.ym) + "<p>برتقالي: نسبة الإصابة (حي + ميت) · أحمر: النشاط الحي</p>" + hotHTML(repArchive, true);
+    h += repMapPrintHTML();
     repSections(r).forEach(function (sec) {
       h += "<h2>" + sec.t + " (" + sec.rows.length + ")</h2>" + auditTable(sec.heads, sec.rows.slice(0, 300));
       if (sec.rows.length > 300) h += "<p>والباقي في ملف الإكسل.</p>";
